@@ -161,9 +161,9 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 <main class="app" id="app"><p class="muted">در حال بارگذاری…</p></main>
 <nav aria-label="بخش‌ها"><div>
   <button data-act="tab" data-v="home">خانه</button>
-  <button data-act="tab" data-v="tx">تراکنش‌ها</button>
-  <button class="add" data-act="new" data-v="out" aria-label="تراکنش تازه">+</button>
   <button data-act="tab" data-v="assets">بازار</button>
+  <button class="add" data-act="new" data-v="out" aria-label="تراکنش تازه">+</button>
+  <button data-act="tab" data-v="ahead">پیش رو</button>
   <button data-act="tab" data-v="report">گزارش</button>
 </div></nav>
 <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -205,7 +205,7 @@ const MARKET=[['طلا و سکه',[['geram18','طلای ۱۸ عیار','گرم']
   ['رمزارز',[['USDT','تتر','تتر'],['BTC','بیت‌کوین','بیت‌کوین'],['ETH','اتریوم','اتریوم'],['BNB','بایننس‌کوین','بایننس‌کوین'],['SOL','سولانا','سولانا'],['XRP','ریپل','ریپل'],['TRX','ترون','ترون'],['TON','تون‌کوین','تون‌کوین'],['DOGE','دوج‌کوین','دوج‌کوین'],['ADA','کاردانو','کاردانو'],['LTC','لایت‌کوین','لایت‌کوین']]]];
 const MKEYS=new Set(MARKET.flatMap(g=>g[1].map(x=>x[0])));
 const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0},{id:'a2',name:'نقد',opening:0}],
-  presets:[{id:'p1',title:'قهوه',amount:150000,cat:'کافه و رستوران'},{id:'p2',title:'بنزین',amount:600000,cat:'حمل‌ونقل'},{id:'p3',title:'اسنپ',amount:200000,cat:'حمل‌ونقل'}],debts:[],assets:[],loans:[],hold:{},tx:[]});
+  presets:[{id:'p1',title:'قهوه',amount:150000,cat:'کافه و رستوران'},{id:'p2',title:'بنزین',amount:600000,cat:'حمل‌ونقل'},{id:'p3',title:'اسنپ',amount:200000,cat:'حمل‌ونقل'}],debts:[],assets:[],loans:[],hold:{},plans:[],tx:[]});
 function sample(){const s=blank();
   const T=(type,amount,cat,note,n)=>({id:uid(),type,amount,cat,note,date:ago(n),acc:'a1',to:'',at:Date.now()-n*864e5});
   s.tx=[T('in',35000000,'حقوق','حقوق ماهانه',1),T('out',8500000,'خانه و اجاره','اجارهٔ خانه',1),T('out',2000000,'پوشاک','خرید لباس',0),T('out',1200000,'خوراک','سوپرمارکت',0),T('out',600000,'حمل‌ونقل','بنزین',1),T('out',150000,'کافه و رستوران','قهوه',0)];
@@ -219,6 +219,8 @@ function clean(o){
     debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done})),
     assets:L(o.assets).map(a=>({id:S(a.id),name:S(a.name),qty:N(a.qty),price:N(a.price)})),
     hold:Object.fromEntries(Object.entries(o.hold||{}).filter(([k,h])=>(MKEYS.has(k)||/^[A-Z0-9]{1,15}$/.test(k))&&N(h?.q)>0).map(([k,h])=>[k,{q:N(h.q),c:Math.max(0,N(h.c))}])),
+    plans:L(o.plans).map(x=>({id:S(x.id),kind:x.kind==='in'?'in':'out',title:S(x.title),amount:N(x.amount),repeat:x.repeat==='once'?'once':'month',date:D(x.date),
+      done:Object.fromEntries(Object.entries(x.done||{}).map(([k,v])=>[S(k),S(v)]))})),
     loans:L(o.loans).map(l=>({id:S(l.id),name:S(l.name),principal:N(l.principal),amount:N(l.amount),count:Math.min(600,Math.max(1,Math.round(N(l.count)))),date:D(l.date),
       paid:Object.fromEntries(Object.entries(l.paid||{}).map(([k,v])=>[S(k),S(v)]))})),
     tx:o.tx.filter(t=>['in','out','xfer','setin','setout'].includes(t.type)).map(t=>({id:S(t.id),type:t.type,amount:N(t.amount),cat:S(t.cat),note:S(t.note),date:D(t.date),acc:S(t.acc),to:S(t.to),at:N(t.at)}))}}
@@ -227,7 +229,7 @@ function clean(o){
 const LS='daftar-dakhl-v1';
 let state=blank(),demo=false,ready=false,remote=null,downloads=null,notice='';
 let known={},pending={},chains={};
-function toDocs(s){const d={meta:{accounts:s.accounts,presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans,hold:s.hold}};
+function toDocs(s){const d={meta:{accounts:s.accounts,presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans,hold:s.hold,plans:s.plans}};
   for(const t of s.tx){const j=jal(t.date),k=`m-${j.y}-${pad(j.m)}`;(d[k]||(d[k]={tx:[]})).tx.push(t)}return d}
 const strDocs=s=>Object.fromEntries(Object.entries(toDocs(s)).map(([k,v])=>[k,JSON.stringify(v)]));
 const fromDocs=d=>clean({...(d.meta||blank()),tx:Object.keys(d).filter(k=>k.startsWith('m-')).flatMap(k=>d[k].tx||[])});
@@ -576,7 +578,35 @@ function holdForm(k){const item=mItem(k),h=state.hold[k],x=prices.p[k];
   openForm({title:item[1],label:'ذخیره',values:{q:h?.q||'',c:h?.c||0},fields:()=>[{t:'num',k:'q',label:'چقدر داری؟ ('+item[2]+')'},{t:'amount',k:'c',label:'قیمت خرید هر '+item[2]+' به تومان (دلخواه، برای سود و ضرر)'}],
     onSave:v=>{const q=typeof v.q==='number'?v.q:0;if(!q)return'مقدار را وارد کن.';if(!mutate(s=>s.hold[k]={q,c:v.c||0}))return notSaved;toast(x?'ارزش امروز: '+num(q*x.v)+' تومان'+(usdOf(k)?' ('+usdText(q*usdOf(k))+')':''):'ذخیره شد.')},
     onDelete:h&&(()=>{mutate(s=>delete s.hold[k])})})}
+/* پیش رو: قسط‌ها و واریز و برداشت‌های در راه تا ۳۰ روز */
+function upcoming(){const end=ago(-30),list=[];
+  for(const p of state.plans)for(let i=0;i<(p.repeat==='once'?1:600);i++){const date=p.repeat==='once'?p.date:dueDate(p,i);if(date>end)break;
+    const j=jal(date),key=p.repeat==='once'?'once':j.y+'-'+j.m;if(!(key in p.done))list.push({date,kind:p.kind,title:p.title,amount:p.amount,id:p.id,key})}
+  for(const l of state.loans)for(const r of loanInfo(l).rows)if(!r.paid&&r.date<=end)list.push({date:r.date,kind:'out',title:'قسط '+num(r.n)+' · '+l.name,amount:l.amount,loan:l.id,n:r.n});
+  return list.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='in'?-1:1))}
+const shortDate=d=>{const j=jal(d);return plain(j.d)+' '+MONTHS[j.m-1]};
+function aheadView(){const cash=totals().cash,list=upcoming(),ins=sum(list.filter(x=>x.kind==='in').map(x=>x.amount)),outs=sum(list.filter(x=>x.kind==='out').map(x=>x.amount));
+  let bal=cash,short=null;for(const x of list){bal+=x.kind==='in'?x.amount:-x.amount;if(bal<0&&!short)short=x}
+  const rows=list.map(x=>{const d=daysTo(x.date),when=d<0?num(-d)+' روز عقب‌افتاده':d===0?'امروز':d===1?'فردا':num(d)+' روز دیگر';
+    return`<div class="row"><button class="grow" style="text-align:start" ${x.loan?`data-act="loan" data-id="${esc(x.loan)}"`:`data-act="plan" data-id="${esc(x.id)}"`}><b>${esc(x.title)}</b><span class="muted">${shortDate(x.date)} · <span class="${d<0?'out':''}">${when}</span></span></button><span class="amt ${x.kind}">${x.kind==='in'?'+':'−'}${num(x.amount)}</span><button class="ghost" ${x.loan?`data-act="aheadPay" data-id="${esc(x.loan)}" data-n="${x.n}"`:`data-act="planDone" data-id="${esc(x.id)}" data-key="${x.key}"`}>انجام شد</button></div>`}).join('');
+  return`<section class="hero"><small>بعد از ۳۰ روز برایت می‌ماند</small><div class="big"${num(bal).length>11?' style="font-size:8vw"':''}>${bal<0?'−':''}${num(Math.abs(bal))}<span>تومان</span></div>
+    <div class="stats"><div><small>الان داری</small><b>${num(cash)}</b></div><div><small>در راه</small><b>${num(ins)}</b></div><div><small>باید بدهی</small><b>${num(outs)}</b></div></div></section>
+  ${short?`<section class="card" role="alert"><b class="out">حدود ${shortDate(short.date)} پول کم می‌آوری</b><p class="muted">موقعِ «${esc(short.title)}» موجودی کافی نیست.</p></section>`:''}
+  <section class="card"><div class="head"><h2>تا ۳۰ روز آینده</h2><button class="link" data-act="plan">+ مورد تازه</button></div>${rows||'<p class="muted">حقوق، اجاره، شارژ یا هر پولی را که قرار است بیاید یا برود اضافه کن. قسط‌های وامت خودشان اینجا می‌آیند.</p>'}</section>`}
+function planForm(id){const old=state.plans.find(x=>x.id===id);
+  openForm({title:old?'ویرایش مورد':'مورد تازه',label:old?'ذخیره':'اضافه کن',values:old?{...old}:{kind:'out',title:'',amount:0,repeat:'month',date:today()},
+    fields:()=>[{t:'seg',k:'kind',opts:[['out','باید بدهم'],['in','قرار است بگیرم']]},{t:'text',k:'title',label:'عنوان (مثلاً حقوق یا اجاره)'},{t:'amount',k:'amount',label:'مبلغ (تومان)'},{t:'seg',k:'repeat',opts:[['month','هر ماه'],['once','یک بار']]},{t:'date',label:'تاریخ سررسید بعدی'}],
+    onSave:v=>{if(!v.title)return'عنوان را بنویس.';if(!v.amount)return'مبلغ را وارد کن.';
+      if(!mutate(s=>upsert(s.plans,{id:id||uid(),kind:v.kind,title:v.title,amount:v.amount,repeat:v.repeat,date:v.date,done:old?{...old.done}:{}})))return notSaved},
+    onDelete:old&&(()=>{drop('plans',id)})})}
+function planDone(id,key){const p=state.plans.find(x=>x.id===id);if(!p)return;
+  openForm({title:p.title,label:'انجام شد',values:{amount:p.amount,acc:state.accounts[0].id,date:today()},
+    fields:()=>[{t:'amount',k:'amount',label:'مبلغ (تومان)'},{t:'select',k:'acc',label:p.kind==='in'?'به کدام حساب آمد؟':'از کدام حساب دادی؟',opts:[...accOpts(),['','در حساب‌ها ثبت نشود']]},{t:'date',label:'تاریخ'}],
+    onSave:v=>{if(!v.amount)return'مبلغ را وارد کن.';const tx=v.acc?uid():'';
+      if(!mutate(s=>{const x=s.plans.find(y=>y.id===id);x.done[key]=tx;
+        if(tx)s.tx.push({id:tx,type:p.kind,amount:v.amount,cat:p.kind==='in'?(p.title.includes('حقوق')?'حقوق':'متفرقه'):'متفرقه',note:p.title,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved;toast('ثبت شد.')}})}
 const views={
+ahead:aheadView,
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
   const earned=sum(state.tx.filter(x=>x.type==='in').map(x=>x.amount)),spin=lastIn!==null&&earned>lastIn;if(ready)lastIn=earned;
   return loanAlerts()+`<button class="ghost ai-btn" data-act="tab" data-v="ai">${DABIR}${isSerious()?'دستیار هوشمند: از حساب‌هایت بپرس':'دبیر خزانه در خدمت است، بپرسید'}</button><section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
@@ -625,7 +655,7 @@ function txList(){const q=toEn(query).trim();
   return Object.entries(days).map(([d,a])=>`<section class="card" style="margin-bottom:10px"><h2>${dayLabel(d)}</h2>${a.map(txRow).join('')}</section>`).join('')||'<p class="muted">تراکنشی پیدا نشد.</p>'}
 function render(){
   const focus=document.activeElement?.id;
-  $('#app').innerHTML=`<header class="top"><h1>${tab==='settings'?'تنظیمات':tab.startsWith('loan')?'وام‌هام':tab==='ai'?(isSerious()?'دستیار':'دبیر خزانه'):tab==='seals'?'گنجینهٔ مُهرها':tab==='assets'?'بازار و دارایی':'دفتر دخل‌وخرج'}</h1><button class="ghost" data-act="tab" data-v="${tab==='settings'?'home':'settings'}">${tab==='settings'?'بازگشت':'تنظیمات'}</button></header>
+  $('#app').innerHTML=`<header class="top"><h1>${tab==='settings'?'تنظیمات':tab.startsWith('loan')?'وام‌هام':tab==='ai'?(isSerious()?'دستیار':'دبیر خزانه'):tab==='seals'?'گنجینهٔ مُهرها':tab==='assets'?'بازار و دارایی':tab==='ahead'?'پیش رو':'دفتر دخل‌وخرج'}</h1><button class="ghost" data-act="tab" data-v="${tab==='settings'?'home':'settings'}">${tab==='settings'?'بازگشت':'تنظیمات'}</button></header>
   ${notice?`<p class="note">${esc(notice)}</p>`:''}${!ready?'<p class="muted">در حال بارگذاری…</p>':''}
   ${demo&&ready?'<div class="note">این اعداد <b>نمونه‌اند</b>. با اولین ثبت خودت پاک می‌شوند. <button class="link" data-act="fresh">شروع با دفتر خالی</button></div>':''}`+views[tab]();
   document.querySelectorAll('nav [data-act=tab]').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -741,6 +771,9 @@ const actions={
   loan:b=>{loanId=b.dataset.id;tab='loan';render();scrollTo(0,0)},
   loanForm:b=>loanForm(b.dataset.id),
   pay:b=>payForm(+b.dataset.n),
+  plan:b=>planForm(b.dataset.id),
+  planDone:b=>planDone(b.dataset.id,b.dataset.key),
+  aheadPay:b=>{loanId=b.dataset.id;payForm(+b.dataset.n)},
   orConnect:()=>orConnect(),
   orCode:()=>{const c=$('#orCode').value.trim(),v=orVer();if(!c||!v)return toast('کد را بچسبان.');orExchange(c,v)},
   daily:()=>setNotif({daily:!notifCfg().daily}),
