@@ -52,7 +52,7 @@ revoke all on table public.user_documents from anon, authenticated;
 grant select, delete on table public.user_documents to authenticated;
 grant insert (user_id, document_key, data)
   on table public.user_documents to authenticated;
-grant update (data)
+grant update (user_id, document_key, data)
   on table public.user_documents to authenticated;
 
 drop policy if exists user_documents_select_own
