@@ -19,6 +19,11 @@ jobs:
           cp -r node_modules/@fontsource/vazirmatn www/fonts/vz
           cp -r node_modules/@fontsource/lalezar www/fonts/lz
           sed -i 's#<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>#<link rel="stylesheet" href="fonts/vz/400.css"><link rel="stylesheet" href="fonts/vz/500.css"><link rel="stylesheet" href="fonts/vz/700.css"><link rel="stylesheet" href="fonts/lz/400.css">#' www/index.html
+      - name: Show version in the app
+        run: |
+          V=$(echo "${{ github.run_number }}" | sed 'y/0123456789/۰۱۲۳۴۵۶۷۸۹/')
+          sed -i "s/content:'خزانهٔ پارسه'/content:'خزانهٔ پارسه · نسخهٔ $V'/" www/index.html
+          grep -q "نسخهٔ $V" www/index.html
       - run: npx cap add android && npx cap sync android
       - name: Icon and version number
         run: |
@@ -26,6 +31,7 @@ jobs:
           rm -rf $RES/mipmap-anydpi-v26
           cp -r res/mipmap-* $RES/
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "${{ github.run_number }}"/' android/app/build.gradle
       - run: cd android && chmod +x gradlew && ./gradlew assembleRelease
       - name: Sign
         env:
@@ -36,6 +42,6 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.p12"
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/zipalign -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
-          $BT/apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASS --out daftar.apk aligned.apk
+          $BT/apksigner sign --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASS --out daftar-v${{ github.run_number }}.apk aligned.apk
       - uses: actions/upload-artifact@v4
-        with: { name: daftar-apk, path: daftar.apk }
+        with: { name: 'daftar-v${{ github.run_number }}', path: 'daftar-v${{ github.run_number }}.apk' }
