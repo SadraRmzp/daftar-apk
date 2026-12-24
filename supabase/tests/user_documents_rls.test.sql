@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(10);
 
 insert into auth.users (
   id,
@@ -132,7 +132,22 @@ select extensions.is(
   'User B document remains private and unchanged'
 );
 
+select extensions.is(
+  (with deleted as (
+     delete from public.user_documents
+     where user_id = '10000000-0000-4000-8000-000000000001'
+     returning 1
+   )
+   select count(*)::integer from deleted),
+  0,
+  'User B cannot delete User A documents'
+);
+
 reset role;
+select extensions.ok(
+  not pg_catalog.has_table_privilege('anon', 'public.user_documents', 'select'),
+  'Anonymous users have no SELECT privilege'
+);
 select * from extensions.finish();
 
 rollback;
