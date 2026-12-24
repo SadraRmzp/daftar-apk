@@ -513,7 +513,7 @@ const isCoin=k=>/^[A-Z0-9]+$/.test(k);
 const usdOf=k=>{const x=prices.p[k];if(!x)return 0;if(x.u)return x.u;const r=prices.p[isCoin(k)?'USDT':'price_dollar_rl']?.v;return r?x.v/r:0};
 const usdText=v=>'$'+v.toLocaleString('en-US',v>=1?{maximumFractionDigits:2}:{maximumSignificantDigits:4});
 const toman=v=>v>=100?num(v):v.toLocaleString('fa-IR',{maximumSignificantDigits:4});
-let coinQ='',allCoins=false;
+let coinQ='',allCoins=true,sources='';
 const fold=t=>toEn(String(t)).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\-]/g,'');
 function coinList(){const top=MARKET[2][1].map(x=>x[0]),rest=Object.keys(prices.p).filter(k=>isCoin(k)&&!top.includes(k)).sort(),q=fold(coinQ),all=[...top,...rest];
   const list=q?all.filter(k=>fold(k).includes(q)||fold(mName(k)).includes(q)):allCoins?all:top;
@@ -528,8 +528,14 @@ async function fromTgju(){let d;for(const h of['call1','call5','call3']){try{d=a
   const out={};for(const g of MARKET.slice(0,2))for(const[k]of g[1]){const x=d?.current?.[k],v=price(x?.p)/10;if(v)out[k]={v,ch:(x.dt==='low'?-1:1)*Math.abs(parseFloat(x.dp)||0)}}
   return out}
 const COINS=MARKET[2][1].map(x=>x[0]);
-async function fromNobitex(){const d=await getJSON('https://apiv2.nobitex.ir/market/stats?srcCurrency='+COINS.filter(c=>c!=='TON').join(',').toLowerCase()+'&dstCurrency=rls'),out={};
-  for(const c of COINS){const x=d?.stats?.[c.toLowerCase()+'-rls'],v=price(x?.latest)/10;if(v)out[c]={v,ch:parseFloat(x.dayChange)||0}}return out}
+/* اول همهٔ بازارهای نوبیتکس؛ اگر بدون فهرست جواب نداد، رمزارزهای اصلی */
+async function fromNobitex(){const base='https://apiv2.nobitex.ir/market/stats?';
+  const parse=d=>{const out={};for(const[key,x]of Object.entries(d?.stats||{})){const[b,q]=key.split('-'),c=b.toUpperCase();if(!okCoin(c)||(q!=='rls'&&q!=='usdt'))continue;
+    const v=price(x?.latest);if(!v)continue;const o=out[c]||(out[c]={v:0,u:0,ch:0});
+    if(q==='rls'){o.v=v/10;o.ch=parseFloat(x.dayChange)||0}else{o.u=v;if(!o.v)o.ch=parseFloat(x.dayChange)||0}}return out};
+  let out={};try{out=parse(await getJSON(base+'dstCurrency=rls,usdt'))}catch{}
+  if(Object.keys(out).length)return out;
+  return parse(await getJSON(base+'srcCurrency='+COINS.filter(c=>c!=='TON').join(',').toLowerCase()+'&dstCurrency=rls'))}
 const okCoin=c=>/^[A-Z0-9]{1,15}$/.test(c);
 /* هر بازار: قیمت تومانی (v)، دلاری (u)، نام فارسی (n) */
 async function fromWallex(){const d=await getJSON('https://api.wallex.ir/v1/markets'),out={};
@@ -550,6 +556,7 @@ function mergeCoins(n,w,b){const out={};
   return out}
 async function loadPrices(manual){if(loading||inClaude())return;loading=true;if(tab==='assets')render();
   const[t,n,w,bp]=await Promise.all([fromTgju,fromNobitex,fromWallex,fromBitpin].map(f=>f().catch(()=>({})))),coin=mergeCoins(n,w,bp),now=Date.now();
+  sources=[['نوبیتکس',n],['والکس',w],['بیت‌پین',bp]].map(([name,o])=>name+': '+(Object.keys(o).length?num(Object.keys(o).length):'وصل نشد')).join(' · ');
   failed=[!Object.keys(t).length&&'طلا و ارز',!Object.keys(coin).length&&'رمزارز'].filter(Boolean);
   for(const[k,x]of Object.entries({...t,...coin}))prices.p[k]={...x,at:now};
   if(failed.length<2){prices.at=now;try{localStorage.setItem(PKEY,JSON.stringify(prices))}catch{}}
@@ -573,7 +580,7 @@ function marketCards(){const t=totals(),usd=prices.p.price_dollar_rl?.v||prices.
   <section class="card"><div class="head"><h2>دارایی بازار من</h2><span style="text-align:end"><span class="amt">${num(t.market)}</span>${usd&&t.market?`<span class="muted" style="display:block"><bdi>${usdText(holdUsd())}</bdi></span>`:''}</span></div>${held.map(x=>marketRow(x,true)).join('')||'<p class="muted">روی هر مورد در فهرست پایین بزن و مقداری را که داری وارد کن.</p>'}${missing?'<p class="muted">موردِ بدون قیمت در جمع حساب نشده.</p>':''}</section>
   <section class="card"><div class="head"><h2>قیمت لحظه‌ای</h2><button class="link" data-act="prices">به‌روزرسانی</button></div><p class="muted">${status}</p></section>
   ${MARKET.slice(0,2).map(g=>`<section class="card"><h2>${g[0]}</h2>${g[1].map(x=>marketRow(x)).join('')}</section>`).join('')}
-  <section class="card"><h2>رمزارز</h2><input type="text" id="coinq" autocomplete="off" placeholder="جست‌وجو: بیت‌کوین یا BTC" value="${esc(coinQ)}"><div id="coins">${coinList()}</div></section>`}
+  <section class="card"><div class="head"><h2>رمزارز</h2><span class="muted">${num(Object.keys(prices.p).filter(isCoin).length)} مورد</span></div>${sources?`<p class="muted">${sources}</p>`:''}<input type="text" id="coinq" autocomplete="off" placeholder="جست‌وجو: بیت‌کوین یا BTC" value="${esc(coinQ)}"><div id="coins">${coinList()}</div></section>`}
 function holdForm(k){const item=mItem(k),h=state.hold[k],x=prices.p[k];
   openForm({title:item[1],label:'ذخیره',values:{q:h?.q||'',c:h?.c||0},fields:()=>[{t:'num',k:'q',label:'چقدر داری؟ ('+item[2]+')'},{t:'amount',k:'c',label:'قیمت خرید هر '+item[2]+' به تومان (دلخواه، برای سود و ضرر)'}],
     onSave:v=>{const q=typeof v.q==='number'?v.q:0;if(!q)return'مقدار را وارد کن.';if(!mutate(s=>s.hold[k]={q,c:v.c||0}))return notSaved;toast(x?'ارزش امروز: '+num(q*x.v)+' تومان'+(usdOf(k)?' ('+usdText(q*usdOf(k))+')':''):'ذخیره شد.')},
@@ -644,7 +651,7 @@ loan(){const l=state.loans.find(x=>x.id===loanId);if(!l)return views.loans();con
 ai:()=>aiView(),
 seals(){const a=seals();return`<section class="card"><h2>لقب تو: ${title()}</h2><p class="muted">${num(a.filter(x=>x[2]).length)} از ${num(a.length)} مُهر گرفته‌ای.</p></section>
   ${a.map(([n,h,ok])=>`<div class="card seal ${ok?'won':''}"><i></i><span><b>${n}</b><br><span class="muted">${ok?'گرفته‌ای':h}</span></span></div>`).join('')}`},
-settings(){return`${lockCard()}${notifCard()}<section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
+settings(){return`${lockCard()}${notifCard()}<p class="muted" style="text-align:center">نسخهٔ ۴ دی</p><section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
   <section class="card"><h2>پشتیبان‌گیری</h2><p class="muted">پشتیبان با رمزی که خودت می‌گذاری قفل می‌شود. اگر رمز پشتیبان را فراموش کنی، آن فایل دیگر باز نمی‌شود. کلید دستیار داخلش نیست.</p><div class="actions" style="margin:8px 0"><button class="primary" data-act="export">فایل رمزدار</button><button class="ghost" data-act="copy">کپی متن رمزدار</button></div>
   <label>بازگردانی از فایل<input type="file" id="file" accept=".json,application/json"></label><label style="margin-top:8px">یا متن پشتیبان را اینجا بچسبان<textarea id="paste" rows="3" dir="ltr"></textarea></label><button class="ghost" data-act="paste" style="margin-top:8px">بازگردانی (داده‌های فعلی جایگزین می‌شود)</button></section>
   <section class="card"><p class="muted" style="margin-bottom:8px">${remote?'داده‌ها در حساب خصوصی خودت ذخیره می‌شوند.':'داده‌ها فقط در همین مرورگر ذخیره می‌شوند و با پاک‌کردن حافظهٔ مرورگر از بین می‌روند.'}</p><button class="danger" data-act="wipe">پاک کردن همهٔ داده‌ها</button></section>`}
