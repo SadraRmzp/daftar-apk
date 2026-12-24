@@ -152,16 +152,6 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 .dabir .eyes{transform-origin:50px 51px;animation:blink 4s infinite}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 @keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
-.dabir{position:relative;display:inline-block}.dabir svg{display:block;width:100%;height:100%}.dabir>img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;border:1.5px solid #e9bd5b}
-.stage{margin:0;position:relative;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:#142d6e;border:1.5px solid #e9bd5b}
-.stage .still,.stage video{position:absolute;inset:0;width:100%;height:100%}
-.stage .still{display:grid;place-items:center}.stage .still .dabir{width:45%;height:auto;aspect-ratio:1}.stage .still>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:breathe 6s ease-in-out infinite}
-.stage video{object-fit:cover;opacity:0;transition:opacity .25s}.stage.talking video{opacity:1}
-.stage.thinking{animation:glow 1.2s ease-in-out infinite}
-.stage[role=button]{cursor:pointer}
-.stage figcaption{position:absolute;inset-inline-end:10px;bottom:8px;padding:2px 12px;border-radius:99px;background:rgba(10,20,50,.7);color:#f7d98a;font:400 15px/1.8 var(--disp)}
-@keyframes breathe{50%{transform:scale(1.035)}}@keyframes glow{50%{box-shadow:0 0 22px 4px rgba(233,189,91,.75)}}
-@media (prefers-reduced-motion:reduce){.stage,.stage .still>img{animation:none!important}}
 #lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px;overflow:auto}
 #lock form{display:flex;flex-direction:column;gap:12px;width:min(320px,100%);text-align:center}
 #lock input{text-align:center;font-size:24px;letter-spacing:.4em}
@@ -379,7 +369,7 @@ function loanPlans(){const open=state.loans.map(l=>({l,i:loanInfo(l)})).filter(a
   <p class="muted">تقریبی است و فرض می‌کند بانک پرداخت زودتر را از اصل کم می‌کند و جریمه نمی‌گیرد. قبلش از بانک بپرس.${unknown?' برای وام‌های بدون «مبلغ وام»، صرفه‌جویی سود حساب نمی‌شود.':''}</p></section>`}
 
 /* چهرهٔ دبیر خزانه */
-const DABIR=`<span class="dabir"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#142d6e"/><circle cx="50" cy="50" r="46.5" fill="none" stroke="#e9bd5b" stroke-width="1.5" stroke-dasharray="1 4" stroke-linecap="round"/><ellipse cx="50" cy="53" rx="21" ry="23" fill="#e8b98a"/><g fill="#3b2418"><circle cx="33" cy="68" r="6.5"/><circle cx="41" cy="75" r="6.5"/><circle cx="50" cy="79" r="6.5"/><circle cx="59" cy="75" r="6.5"/><circle cx="67" cy="68" r="6.5"/><circle cx="41" cy="65" r="6.5"/><circle cx="50" cy="69" r="6.5"/><circle cx="59" cy="65" r="6.5"/><circle cx="50" cy="87" r="6.5"/><circle cx="28" cy="55" r="7"/><circle cx="72" cy="55" r="7"/></g><path fill="#e9bd5b" d="M28 39V17h7v5h6v-7h6v5h6v-5h6v7h6v-5h7v22z"/><path fill="#1d8f8a" d="M28 33h44v7H28z"/><circle cx="50" cy="26" r="4" fill="#a83a2c"/><g class="eyes" fill="#17223f"><circle cx="41" cy="51" r="2.6"/><circle cx="59" cy="51" r="2.6"/></g><g fill="none" stroke="#17223f" stroke-width="2"><circle cx="41" cy="51" r="7.5"/><circle cx="59" cy="51" r="7.5"/><path d="M48.5 51h3"/></g><path d="M43 65q7 6 14 0" fill="none" stroke="#fff4dc" stroke-width="2.5" stroke-linecap="round"/><path d="M38 61q7-4 12 0q5-4 12 0" fill="none" stroke="#3b2418" stroke-width="4" stroke-linecap="round"/><path d="M26 45q-5 1-5 9" fill="none" stroke="#e9bd5b" stroke-width="3"/><rect x="18" y="50" width="9" height="15" rx="4.5" fill="#e9bd5b"/><rect x="73" y="50" width="9" height="15" rx="4.5" fill="#e9bd5b"/></svg><img src="media/face.jpg" alt="" onerror="this.remove()"></span>`;
+const DABIR=`<svg class="dabir" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#142d6e"/><circle cx="50" cy="50" r="46.5" fill="none" stroke="#e9bd5b" stroke-width="1.5" stroke-dasharray="1 4" stroke-linecap="round"/><ellipse cx="50" cy="53" rx="21" ry="23" fill="#e8b98a"/><g fill="#3b2418"><circle cx="33" cy="68" r="6.5"/><circle cx="41" cy="75" r="6.5"/><circle cx="50" cy="79" r="6.5"/><circle cx="59" cy="75" r="6.5"/><circle cx="67" cy="68" r="6.5"/><circle cx="41" cy="65" r="6.5"/><circle cx="50" cy="69" r="6.5"/><circle cx="59" cy="65" r="6.5"/><circle cx="50" cy="87" r="6.5"/><circle cx="28" cy="55" r="7"/><circle cx="72" cy="55" r="7"/></g><path fill="#e9bd5b" d="M28 39V17h7v5h6v-7h6v5h6v-5h6v7h6v-5h7v22z"/><path fill="#1d8f8a" d="M28 33h44v7H28z"/><circle cx="50" cy="26" r="4" fill="#a83a2c"/><g class="eyes" fill="#17223f"><circle cx="41" cy="51" r="2.6"/><circle cx="59" cy="51" r="2.6"/></g><g fill="none" stroke="#17223f" stroke-width="2"><circle cx="41" cy="51" r="7.5"/><circle cx="59" cy="51" r="7.5"/><path d="M48.5 51h3"/></g><path d="M43 65q7 6 14 0" fill="none" stroke="#fff4dc" stroke-width="2.5" stroke-linecap="round"/><path d="M38 61q7-4 12 0q5-4 12 0" fill="none" stroke="#3b2418" stroke-width="4" stroke-linecap="round"/><path d="M26 45q-5 1-5 9" fill="none" stroke="#e9bd5b" stroke-width="3"/><rect x="18" y="50" width="9" height="15" rx="4.5" fill="#e9bd5b"/><rect x="73" y="50" width="9" height="15" rx="4.5" fill="#e9bd5b"/></svg>`;
 /* اپ اندروید (Capacitor): اعلان محلی قسط‌ها، بدون سرور */
 const native=()=>!!window.Capacitor?.isNativePlatform?.();
 const plug=n=>window.Capacitor.Plugins[n];
@@ -457,26 +447,9 @@ async function aiCall(history){
   if(!res.ok)throw new Error(res.status===401?'کلید پذیرفته نشد.':res.status===404?'آدرس یا نام مدل درست نیست.':res.status===429?'سهمیه یا اعتبار سرویس تمام شده.':'سرویس خطا داد ('+res.status+').');
   const d=await res.json(),text=anth?(d.content||[]).filter(x=>x.type==='text').map(x=>x.text).join(''):d.choices?.[0]?.message?.content;
   if(!text)throw new Error('جواب خالی برگشت.');return text}
-/* صحنهٔ دبیر: عکس در سکوت، ویدیوی بی‌صدا هنگام جواب دادن */
-let typing=null,typer=0;
-const stageState=()=>typing?'talking':asking?'thinking':'';
-const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const stage=home=>`<figure class="stage ${home?'':stageState()}" ${home?`data-act="tab" data-v="ai" role="button" tabindex="0" aria-label="پرسیدن از ${isSerious()?'دستیار':'دبیر خزانه'}"`:'data-act="skipTalk"'}><div class="still">${DABIR}<img src="media/dabir.jpg" alt="${isSerious()?'دستیار':'دبیر خزانه'}" onerror="this.remove()"></div><video src="media/dabir.mp4" muted loop playsinline preload="auto" aria-hidden="true" onerror="this.remove()"></video><figcaption>${isSerious()?'دستیار':'دبیر خزانه'}${home?' · بپرسید':''}</figcaption></figure>`;
-function playStage(){const v=document.querySelector('.stage video');if(!v)return;v.muted=true;if(typing&&!calm())v.play().catch(()=>{});else v.pause()}
-function stopTalk(){clearInterval(typer);if(!typing)return;typing=null;if(tab==='ai')render()}
-function startTalk(msg){if(calm())return;const since=Date.now();typing={msg,n:0};clearInterval(typer);
-  typer=setInterval(()=>{const t=typing;if(!t)return clearInterval(typer);t.n=Math.min(msg.content.length,t.n+2);
-    const el=$('#typing');if(el)el.textContent=msg.content.slice(0,t.n);
-    if(t.n>=msg.content.length&&Date.now()-since>2500)stopTalk()},35)}
-const greeting={content:''};
-function greet(){if(chat.length||asking)return;
-  greeting.content=(isSerious()?'سلام. ':'سرورم، در خدمتم. ')+(inClaude()||aiCfg()?'از دخل‌وخرجت هر چه می‌خواهی بپرس.':'برای اینکه جواب سؤال‌هایت را بدهم، اول هوش مصنوعی را همین پایین وصل کن.');
-  startTalk(greeting);if(tab==='ai')render()}
-function greetCard(){if(chat.length||!greeting.content)return'';const live=typing?.msg===greeting;
-  return`<div class="card msg assistant" data-act="skipTalk">${DABIR}<span ${live?'id="typing"':''}>${esc(live?greeting.content.slice(0,typing.n):greeting.content)}</span></div>`}
 async function sendAi(q){q=q.trim();if(!q||asking||!ready)return;
-  stopTalk();chat.push({role:'user',content:q});ask='';asking=true;render();scrollTo(0,0);
-  try{const msg={role:'assistant',content:await aiCall(chat.slice(-9).filter((m,i)=>i||m.role==='user'))};chat.push(msg);if(tab==='ai')startTalk(msg)}
+  chat.push({role:'user',content:q});ask='';asking=true;render();
+  try{chat.push({role:'assistant',content:await aiCall(chat.slice(-9).filter((m,i)=>i||m.role==='user'))})}
   catch(e){chat.pop();ask=q;toast(e instanceof TypeError?'اتصال برقرار نشد. اینترنت و آدرس سرویس را بررسی کن؛ شاید سرویس اجازهٔ اتصال از مرورگر ندهد.':inClaude()?'دستیار جواب نداد. کمی بعد دوباره امتحان کن.':e.message)}
   asking=false;if(tab==='ai')render()}
 function aiView(){const c=aiCfg();
@@ -490,9 +463,9 @@ function aiView(){const c=aiCfg();
     <div class="actions"><button class="primary">ذخیرهٔ اتصال</button>${c?'<button type="button" class="danger" data-act="aiOff">قطع اتصال</button>':''}</div></form></details>`;
   const codeBox=byCode()&&orVer()?`<label style="margin-top:10px">کدی که در مرورگر دیدی<input type="text" id="orCode" dir="ltr" autocomplete="off" autocapitalize="off"></label><button class="primary" data-act="orCode" style="margin-top:8px;width:100%">تأیید کد</button><p class="muted">کد یک‌بارمصرف است و ۱۰ دقیقه اعتبار دارد.</p>${orUrl?`<p class="muted"><a href="${esc(orUrl)}" target="_blank" rel="noopener">صفحه باز نشد؟ اینجا بزن</a></p>`:''}`:'';
   const orBox=inClaude()||c?'':`<section class="card"><h2>اتصال به OpenRouter</h2>${canOR()?`<p class="muted">${byCode()?'«اتصال» را بزن، در مرورگر وارد حساب OpenRouter شو و اجازه بده، کدی را که نشان می‌دهد کپی کن و اینجا بچسبان.':'وارد حساب OpenRouter می‌شوی، اجازه می‌دهی و برمی‌گردی.'} مدل پیش‌فرض رایگان است و سقف روزانه دارد. خلاصهٔ داده‌های مالی‌ات موقع سؤال از این سرویس رد می‌شود.</p><button class="primary" data-act="orConnect" style="margin-top:8px;width:100%">اتصال</button>${codeBox}`:'<p class="muted">این مرورگر از اتصال امن پشتیبانی نمی‌کند.</p>'}</section><p class="muted">یا دستی، با کلید خودت:</p>`;
-  if(!inClaude()&&!c)return stage()+greetCard()+orBox+setup.replace('class="card" open','class="card"');
-  return stage()+greetCard()+setup+(inClaude()?'<p class="muted">برای جواب دادن، خلاصهٔ داده‌های مالی‌ات برای Claude فرستاده می‌شود.</p>':'')+
-    chat.map(m=>{if(typing?.msg===m)return`<div class="card msg assistant" data-act="skipTalk">${DABIR}<span id="typing">${esc(m.content.slice(0,typing.n))}</span></div>`;const t=m.role==='assistant'&&m.content.match(/ثبت:\s*(.+)/);return`<div class="card msg ${m.role}">${m.role==='assistant'?DABIR:''}${esc(m.content)}${t&&parseQuick(t[1])?`<br><button class="primary" data-act="aiTx" data-v="${esc(t[1])}">بررسی و ثبت</button>`:''}</div>`}).join('')+
+  if(!inClaude()&&!c)return orBox+setup.replace('class="card" open','class="card"');
+  return `<div class="dabir-hi">${DABIR}<b>${isSerious()?'دستیار':'دبیر خزانه'}</b></div>`+setup+(inClaude()?'<p class="muted">برای جواب دادن، خلاصهٔ داده‌های مالی‌ات برای Claude فرستاده می‌شود.</p>':'')+
+    chat.map(m=>{const t=m.role==='assistant'&&m.content.match(/ثبت:\s*(.+)/);return`<div class="card msg ${m.role}">${m.role==='assistant'?DABIR:''}${esc(m.content)}${t&&parseQuick(t[1])?`<br><button class="primary" data-act="aiTx" data-v="${esc(t[1])}">بررسی و ثبت</button>`:''}</div>`}).join('')+
     (asking?`<p class="muted think" role="status">${DABIR} ${isSerious()?'در حال فکر کردن…':'دبیر دارد لوح‌ها را زیرورو می‌کند…'}</p>`:'')+
     (chat.length||isSerious()?'':'<p class="card">درود سرورم! دبیر خزانه آمادهٔ خدمت است. از دخل و خرج و خراج‌ها هرچه خواهید بپرسید.</p>')+
     (chat.length?'':`<div class="chips">${['این ماه بیشتر پولم کجا رفت؟','وضعیت وام‌هام چطوره؟','چطور کمتر خرج کنم؟'].map(q=>`<button data-act="aiAsk" data-v="${q}">${q}</button>`).join('')}</div>`)+
@@ -643,7 +616,7 @@ const views={
 ahead:aheadView,
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
   const earned=sum(state.tx.filter(x=>x.type==='in').map(x=>x.amount)),spin=lastIn!==null&&earned>lastIn;if(ready)lastIn=earned;
-  return stage(true)+loanAlerts()+`<section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
+  return loanAlerts()+`<button class="ghost ai-btn" data-act="tab" data-v="ai">${DABIR}${isSerious()?'دستیار هوشمند: از حساب‌هایت بپرس':'دبیر خزانه در خدمت است، بپرسید'}</button><section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
   <div class="stats"><div><small>دارایی‌ها</small><b>${num(t.assets)}</b></div><div><small>ارزش خالص</small><b>${num(t.net)}</b></div><div><small>طلب‌ها</small><b>${num(t.owed)}</b></div><div><small>بدهی‌ها</small><b>${num(t.owe)}</b></div></div>${loanHero()}</section>
   <section class="card"><div class="head"><h2><label for="quick" style="color:var(--ink);font-size:15px">ثبت سریع</label></h2></div>
   <div class="quick"><input type="text" id="quick" autocomplete="off" enterkeyhint="done" placeholder="دیروز ۲ میلیون خرید لباس" value="${esc(draft)}"></div><div id="preview" aria-live="polite"></div>
@@ -696,7 +669,6 @@ function render(){
   if(tab==='home'){preview();if(focus==='quick')$('#quick').focus()}
   if(focus==='ask')$('#ask')?.focus();
   if(focus==='coinq')$('#coinq')?.focus();
-  playStage();
 }
 function preview(){const box=$('#preview');if(!box)return;const p=parseQuick(draft);
   box.innerHTML=!draft.trim()?'':!p?'<p class="muted">مبلغ را هم بنویس، مثلاً «۱۵۰ هزار قهوه».</p>':
@@ -788,9 +760,8 @@ function itemForm(key,id,title,values,fields,check,onDelete){const old=state[key
     onDelete:old&&(onDelete||(()=>{drop(key,id)}))});
 }
 const actions={
-  tab:b=>{tab=b.dataset.v;render();scrollTo(0,0);if(tab==='assets')loadPrices();if(tab==='ai')greet();else stopTalk()},
+  tab:b=>{tab=b.dataset.v;render();scrollTo(0,0);if(tab==='assets')loadPrices()},
   prices:()=>loadPrices(true),
-  skipTalk:()=>stopTalk(),
   allCoins:()=>{allCoins=!allCoins;$('#coins').innerHTML=coinList()},
   hold:b=>holdForm(b.dataset.id),
   new:b=>txForm({type:b.dataset.v}),
@@ -908,7 +879,6 @@ document.addEventListener('change',e=>{if(e.target.id==='dailyTime'&&e.target.va
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)actions[b.dataset.act](b)});
 document.addEventListener('input',e=>{if(e.target.id==='quick'){draft=e.target.value;preview()}if(e.target.id==='extra'){extra=+toEn(e.target.value).replace(/\D/g,'').slice(0,13);e.target.value=extra?num(extra):'';$('#free').innerHTML=freeResult()}if(e.target.id==='search'){query=e.target.value;$('#list').innerHTML=txList()}});
 document.addEventListener('change',e=>{if(e.target.id==='every'){every=+e.target.value;$('#free').innerHTML=freeResult()}if(e.target.id==='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.stage[role=button]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{if(e.target.id==='ask')ask=e.target.value});
 document.addEventListener('input',e=>{if(e.target.id==='coinq'){coinQ=e.target.value;$('#coins').innerHTML=coinList()}});
 document.addEventListener('change',e=>{if(e.target.id==='aiType'){const a=e.target.value==='anthropic';$('#aiUrl').value=a?'https://api.anthropic.com':'';$('#aiModel').value=a?'claude-sonnet-5-6':''}});
