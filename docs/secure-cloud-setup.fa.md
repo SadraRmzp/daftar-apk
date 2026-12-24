@@ -26,13 +26,19 @@
 
 ## اعمال migration و اجرای آزمون‌ها
 
-با Supabase CLI و پروژهٔ متصل‌شده:
+برای اجرای محلی، Docker Desktop یا runtime سازگار را اجرا کن و از ریشهٔ مخزن بزن:
+
+```bash
+npx supabase start
+npx supabase test db
+```
+
+برای ارسال migration به پروژهٔ ابریِ متصل‌شده، بعد از بررسی خروجی و انتخاب پروژهٔ درست:
 
 ```bash
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
-npx supabase test db
 ```
 
 آزمون‌ها باید با موفقیت تمام شوند. در صورت شکست آزمون RLS، اپ نباید به کاربران عمومی ارائه شود.
