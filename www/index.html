@@ -196,7 +196,7 @@ function dayLabel(s){if(s===today())return'امروز';if(s===ago(1))return'دی
 
 /* داده */
 const CATS={out:['خوراک','کافه و رستوران','حمل‌ونقل','خانه و اجاره','قبض و شارژ','پوشاک','درمان','تفریح','آموزش','قسط وام','متفرقه'],in:['حقوق','پروژه','فروش','هدیه','متفرقه']};
-const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0},{id:'a2',name:'نقد',opening:0}],
+const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0},{id:'a2',name:'نقد',opening:0}],budgets:{},
   presets:[{id:'p1',title:'قهوه',amount:150000,cat:'کافه و رستوران'},{id:'p2',title:'بنزین',amount:600000,cat:'حمل‌ونقل'},{id:'p3',title:'اسنپ',amount:200000,cat:'حمل‌ونقل'}],debts:[],assets:[],loans:[],tx:[]});
 function sample(){const s=blank();
   const T=(type,amount,cat,note,n)=>({id:uid(),type,amount,cat,note,date:ago(n),acc:'a1',to:'',at:Date.now()-n*864e5});
@@ -207,6 +207,7 @@ function clean(o){
   if(!o||!Array.isArray(o.tx)||!Array.isArray(o.accounts)||!o.accounts.length)throw new Error('bad');
   const S=v=>String(v??'').slice(0,200),N=v=>Number.isFinite(+v)?+v:0,D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:today(),L=v=>Array.isArray(v)?v:[];
   return{accounts:o.accounts.map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening)})),
+    budgets:Object.fromEntries(Object.entries(o.budgets&&typeof o.budgets==='object'?o.budgets:{}).filter(([cat,limit])=>CATS.out.includes(cat)&&Number.isSafeInteger(Number(limit))&&Number(limit)>0).map(([cat,limit])=>[cat,Number(limit)])),
     presets:L(o.presets).map(p=>({id:S(p.id),title:S(p.title),amount:N(p.amount),cat:S(p.cat)})),
     debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done})),
     assets:L(o.assets).map(a=>({id:S(a.id),name:S(a.name),qty:N(a.qty),price:N(a.price)})),
@@ -218,7 +219,7 @@ function clean(o){
 const LS='daftar-dakhl-v1';
 let state=blank(),demo=false,ready=false,remote=null,downloads=null,notice='';
 let known={},pending={},chains={};
-function toDocs(s){const d={meta:{accounts:s.accounts,presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans}};
+function toDocs(s){const d={meta:{accounts:s.accounts,budgets:s.budgets||{},presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans}};
   for(const t of s.tx){const j=jal(t.date),k=`m-${j.y}-${pad(j.m)}`;(d[k]||(d[k]={tx:[]})).tx.push(t)}return d}
 const strDocs=s=>Object.fromEntries(Object.entries(toDocs(s)).map(([k,v])=>[k,JSON.stringify(v)]));
 const fromDocs=d=>clean({...(d.meta||blank()),tx:Object.keys(d).filter(k=>k.startsWith('m-')).flatMap(k=>d[k].tx||[])});
@@ -470,6 +471,16 @@ function txRow(t){const plus=t.type==='in'||t.type==='setin',x=t.type==='xfer',
   return`<button class="row" data-act="editTx" data-id="${esc(t.id)}"><span class="tile">${esc(cat.charAt(0))}</span><span class="grow"><b>${esc(t.note||cat)}</b><span class="muted">${esc(cat)} · ${esc(accName(t.acc))}${x?' ← '+esc(accName(t.to)):''} · ${dayLabel(t.date)}</span></span><span class="amt ${x?'':plus?'in':'out'}">${x?'':plus?'+':'−'}${num(t.amount)}</span></button>`}
 const sorted=()=>[...state.tx].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);
 const trio=d=>`<div class="trio"><div><span class="muted">درآمد</span><b class="in">${num(d.in)}</b></div><div><span class="muted">هزینه</span><b class="out">${num(d.out)}</b></div><div><span class="muted">مانده</span><b>${num(d.in-d.out)}</b></div></div>`;
+function budgetCard(y,m){
+  const current=jal(today()),year=y??current.y,month=m??current.m,data=monthData(year,month);
+  const entries=Object.entries(state.budgets||{}).filter(([cat,limit])=>CATS.out.includes(cat)&&Number.isSafeInteger(limit)&&limit>0).sort((a,b)=>a[0].localeCompare(b[0],'fa'));
+  const totalLimit=sum(entries.map(([,limit])=>limit)),totalSpent=sum(entries.map(([cat])=>data.cats[cat]||0));
+  return `<section class="card"><div class="head"><h2>بودجهٔ ماهانه</h2><button class="link" data-act="budget">+ مدیریت بودجه</button></div>
+  ${entries.length?`<div class="trio"><div><span class="muted">سقف بودجه</span><b>${num(totalLimit)}</b></div><div><span class="muted">خرج‌شده</span><b class="out">${num(totalSpent)}</b></div><div><span class="muted">باقی‌مانده</span><b class="${totalSpent>totalLimit?'out':'in'}">${num(Math.max(0,totalLimit-totalSpent))}</b></div></div>
+  ${entries.map(([cat,limit])=>{const spent=data.cats[cat]||0,pct=Math.round(spent/limit*100),remaining=limit-spent;
+    return `<button class="row" data-act="budget" data-cat="${esc(cat)}"><span class="grow"><b>${esc(cat)}</b><span class="muted">${num(spent)} از ${num(limit)} تومان · ${remaining>=0?'مانده '+num(remaining):'بیش از سقف '+num(-remaining)}</span><span class="bar"><i style="width:${Math.min(100,pct)}%"></i></span></span><span class="amt ${remaining<0?'out':'in'}">${num(pct)}٪</span></button>`}).join('')}`:'<p class="muted">برای دسته‌های مهم هزینه، سقف ماهانه تعیین کن تا خرج‌هایت را بهتر کنترل کنی.</p><button class="primary" data-act="budget">تعریف اولین بودجه</button>'}
+  </section>`;
+}
 const views={
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
   const earned=sum(state.tx.filter(x=>x.type==='in').map(x=>x.amount)),spin=lastIn!==null&&earned>lastIn;if(ready)lastIn=earned;
@@ -480,7 +491,7 @@ home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(
   <div class="chips">${state.presets.map(p=>`<button data-act="preset" data-id="${esc(p.id)}">${esc(p.title)} · ${num(p.amount)}</button>`).join('')}</div></section>
   <div class="short"><button data-act="new" data-v="out"><i>−</i>ثبت هزینه</button><button data-act="new" data-v="in"><i>+</i>ثبت درآمد</button><button data-act="new" data-v="xfer"><i>⇄</i>انتقال وجه</button><button data-act="debt"><i>☍</i>طلب و بدهی</button><button data-act="tab" data-v="loans"><i>▦</i>وام‌هام</button></div>
   <section class="card"><div class="head"><h2>${MONTHS[j.m-1]} ${plain(j.y)}</h2><button class="link" data-act="tab" data-v="report">گزارش کامل</button></div>${trio(d)}<div class="bar"><i style="width:${Math.min(pct,100)}%"></i></div><span class="muted">${d.in?num(pct)+'٪ از درآمد خرج شده':'هنوز درآمدی برای این ماه ثبت نشده'}</span></section>
-  <section class="card"><div class="head"><h2>آخرین تراکنش‌ها</h2><button class="link" data-act="tab" data-v="tx">همه</button></div>${recent.map(txRow).join('')||'<p class="muted">هنوز چیزی ثبت نکرده‌ای. از «ثبت سریع» شروع کن.</p>'}</section>`},
+  ${budgetCard()}\n  <section class="card"><div class="head"><h2>آخرین تراکنش‌ها</h2><button class="link" data-act="tab" data-v="tx">همه</button></div>${recent.map(txRow).join('')||'<p class="muted">هنوز چیزی ثبت نکرده‌ای. از «ثبت سریع» شروع کن.</p>'}</section>`},
 tx(){return`<input type="search" id="search" placeholder="جستجو در شرح، دسته یا مبلغ" aria-label="جستجو" value="${esc(query)}">
   <div class="seg">${[['all','همه'],['out','هزینه'],['in','درآمد']].map(([v,l])=>`<button data-act="filter" data-v="${v}" aria-pressed="${filter===v}">${l}</button>`).join('')}</div><div id="list">${txList()}</div>`},
 assets(){const b=balances();
@@ -491,7 +502,7 @@ report(){const now=jal(today());if(!rm)rm={y:now.y,m:now.m};const{y,m}=rm,d=mont
   const six=[...Array(6)].map((_,i)=>{let mm=m-5+i,yy=y;if(mm<1){mm+=12;yy--}return{mm,...monthData(yy,mm)}}),top=Math.max(1,...six.flatMap(x=>[x.in,x.out]));
   return`<div class="head"><button class="ghost" data-act="month" data-v="-1">ماه قبل</button><h2>${MONTHS[m-1]} ${plain(y)}</h2><button class="ghost" data-act="month" data-v="1">ماه بعد</button></div>
   <section class="card">${trio(d)}${cur&&d.out?`<p class="muted" style="margin-top:8px">برآورد هزینه تا آخر ماه با همین روند: <b>${num(d.fixed+(d.out-d.fixed)/now.d*d.days.length)}</b> تومان (اجاره و قسط یک بار حساب شده)</p>`:''}</section>
-  <section class="card"><h2>هزینه بر اساس دسته</h2>${cats.map(([c,v])=>`<div style="margin-top:8px"><div class="head" style="margin:0"><span>${esc(c)}</span><span class="muted">${num(v)} · ${num(v/d.out*100)}٪</span></div><div class="bar" style="margin:2px 0"><i style="width:${v/d.out*100}%"></i></div></div>`).join('')||'<p class="muted">در این ماه هزینه‌ای ثبت نشده.</p>'}</section>
+  ${budgetCard(y,m)}\n  <section class="card"><h2>هزینه بر اساس دسته</h2>${cats.map(([c,v])=>`<div style="margin-top:8px"><div class="head" style="margin:0"><span>${esc(c)}</span><span class="muted">${num(v)} · ${num(v/d.out*100)}٪</span></div><div class="bar" style="margin:2px 0"><i style="width:${v/d.out*100}%"></i></div></div>`).join('')||'<p class="muted">در این ماه هزینه‌ای ثبت نشده.</p>'}</section>
   <section class="card"><h2>هزینهٔ روزانه</h2><p class="muted">بیشترین روز: ${num(d.out?max:0)}</p><div class="days" role="img" aria-label="نمودار هزینهٔ روزانه">${d.days.map((v,i)=>`<i style="height:${v/max*100}%" title="${plain(i+1)}: ${num(v)}"></i>`).join('')}</div></section>
   <section class="card"><h2>شش ماه اخیر</h2><p class="muted"><span class="in">■ درآمد</span> · <span class="out">■ هزینه</span></p><div class="six">${six.map(x=>`<div><div class="pair"><i style="height:${x.in/top*100}%;background:var(--in)" title="${num(x.in)}"></i><i style="height:${x.out/top*100}%;background:var(--out)" title="${num(x.out)}"></i></div>${MONTHS[x.mm-1]}</div>`).join('')}</div></section>`},
 loans(){const list=state.loans.map(l=>({l,i:loanInfo(l)})),monthly=sum(list.filter(a=>a.i.next).map(a=>a.l.amount)),j=jal(today()),inc=monthData(j.y,j.m).in;
@@ -609,6 +620,21 @@ function payForm(n){const l=state.loans.find(x=>x.id===loanId);
     onSave:v=>{const tx=v.acc?uid():'';if(!mutate(s=>{s.loans.find(x=>x.id===l.id).paid[n]=tx;
       if(tx)s.tx.push({id:tx,type:'out',amount:l.amount,cat:'قسط وام',note:`قسط ${num(n)} ${l.name}`,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved;toast('قسط ثبت شد.');if(loanInfo(state.loans.find(x=>x.id===l.id)).paid===l.count)celebrate(l.name)}});
 }
+function budgetForm(category){
+  const oldCategory=category&&state.budgets?.[category]?category:(CATS.out.find(cat=>!state.budgets?.[cat])||CATS.out[0]);
+  const oldLimit=state.budgets?.[oldCategory]||0;
+  openForm({title:oldLimit?'ویرایش بودجهٔ ماهانه':'بودجهٔ ماهانه',values:{cat:oldCategory,amount:oldLimit},
+    fields:()=>[{t:'select',k:'cat',label:'دستهٔ هزینه',opts:CATS.out.map(cat=>[cat,cat])},{t:'amount',k:'amount',label:'سقف هزینه در ماه (تومان)'}],
+    onSave:v=>{
+      if(!CATS.out.includes(v.cat))return'یک دستهٔ معتبر انتخاب کن.';
+      if(!Number.isSafeInteger(v.amount)||v.amount<=0)return'سقف بودجه باید عددی بزرگ‌تر از صفر باشد.';
+      if(v.cat!==oldCategory&&state.budgets?.[v.cat])return'برای این دسته بودجه ثبت شده؛ همان مورد را ویرایش کن.';
+      if(!mutate(s=>{if(v.cat!==oldCategory)delete s.budgets[oldCategory];s.budgets[v.cat]=v.amount}))return notSaved;
+      toast('بودجهٔ ماهانه ذخیره شد.')
+    },
+    onDelete:oldLimit?()=>{if(!mutate(s=>{delete s.budgets[oldCategory]}))return notSaved;toast('بودجه حذف شد.');}:null
+  });
+}
 function itemForm(key,id,title,values,fields,check,onDelete){const old=state[key].find(x=>x.id===id);
   openForm({title,values:old||values,fields:()=>fields,
     onSave:v=>{const err=check(v);if(err)return err;const item={id:id||uid()};fields.forEach(f=>item[f.k]=v[f.k]);if(!mutate(s=>upsert(s[key],item)))return notSaved},
@@ -620,6 +646,7 @@ const actions={
   filter:b=>{filter=b.dataset.v;render()},
   month:b=>{let m=rm.m+ +b.dataset.v,y=rm.y;if(m<1){m=12;y--}if(m>12){m=1;y++}rm={y,m};render()},
   preset:b=>{const p=state.presets.find(x=>x.id===b.dataset.id);txForm({type:'out',amount:p.amount,cat:p.cat,note:p.title})},
+  budget:b=>budgetForm(b.dataset.cat||''),
   editTx:b=>{if(demo)return toast('این‌ها نمونه‌اند و ویرایش نمی‌شوند.');const t=state.tx.find(x=>x.id===b.dataset.id);txForm({...t},t.id)},
   debt:b=>{if(demo&&b.dataset.id)return toast('این‌ها نمونه‌اند و ویرایش نمی‌شوند.');debtForm(b.dataset.id)},
   settle:b=>{if(demo)return toast('این‌ها نمونه‌اند.');settleForm(b.dataset.id)},
