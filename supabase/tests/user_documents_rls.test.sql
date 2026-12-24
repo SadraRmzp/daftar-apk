@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(10);
+select extensions.plan(12);
 
 insert into auth.users (
   id,
@@ -64,15 +64,39 @@ select extensions.is(
 );
 
 select extensions.throws_ok(
-  $$ insert into public.user_documents (user_id, document_key, data)
+  $ insert into public.user_documents (user_id, document_key, data)
      values (
        '20000000-0000-4000-8000-000000000002',
        'meta',
        '{"owner":"spoofed"}'::jsonb
-     ) $$,
+     ) $,
   '42501',
   null,
   'User A cannot insert a document for User B'
+);
+
+select extensions.throws_ok(
+  $ insert into public.user_documents (user_id, document_key, data)
+     values (
+       '10000000-0000-4000-8000-000000000001',
+       'private-notes',
+       '{"owner":"A"}'::jsonb
+     ) $,
+  '23514',
+  null,
+  'Only metadata and valid Jalali month document keys are accepted'
+);
+
+select extensions.throws_ok(
+  $ insert into public.user_documents (user_id, document_key, data)
+     values (
+       '10000000-0000-4000-8000-000000000001',
+       'm-1405-01',
+       '[]'::jsonb
+     ) $,
+  '23514',
+  null,
+  'Document payloads must be JSON objects'
 );
 
 select pg_catalog.set_config(
