@@ -152,6 +152,9 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 .dabir .eyes{transform-origin:50px 51px;animation:blink 4s infinite}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 @keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px;overflow:auto}
+#lock form{display:flex;flex-direction:column;gap:12px;width:min(320px,100%);text-align:center}
+#lock input{text-align:center;font-size:24px;letter-spacing:.4em}
 </style>
 </head>
 <body>
@@ -364,19 +367,32 @@ const native=()=>!!window.Capacitor?.isNativePlatform?.();
 const plug=n=>window.Capacitor.Plugins[n];
 let notifChain=Promise.resolve();
 function syncNotifs(ask){if(!native())return Promise.resolve(false);
-  return notifChain=notifChain.then(async()=>{const N=plug('LocalNotifications'),list=[];
+  return notifChain=notifChain.then(async()=>{const N=plug('LocalNotifications'),list=[],cfg=notifCfg(),now=new Date();
     for(const l of state.loans)for(const r of loanInfo(l).rows){if(r.paid||demo)continue;
-      for(const before of[3,0]){const at=fromIso(r.date);at.setDate(at.getDate()-before);at.setHours(10,0,0,0);if(at<=new Date())continue;
+      for(const before of[3,0]){const at=fromIso(r.date);at.setDate(at.getDate()-before);at.setHours(10,0,0,0);if(at<=now)continue;
         list.push({at,title:isSerious()?'یادآور قسط':'پیک شاهی',body:(before?num(before)+' روز تا سررسید':'امروز سررسید')+' قسط '+l.name+': '+num(l.amount)+' تومان'})}}
+    list.sort((a,b)=>a.at-b.at);const all=list.slice(0,60).map((x,i)=>({...x,id:i+1}));
+    /* یادآور ثبت روزانه برای ۳۰ روز آینده؛ اگر امروز چیزی ثبت شده باشد، امشب نه */
+    if(cfg.daily){const[h,m]=cfg.time.split(':').map(Number),done=!demo&&state.tx.some(t=>t.date===today()&&!t.type.startsWith('set'));
+      for(let i=done?1:0;i<30;i++){const at=new Date();at.setDate(at.getDate()+i);at.setHours(h,m,0,0);if(at<=now)continue;
+        all.push({at,id:100+i,title:isSerious()?'ثبت روزانه':'دبیر خزانه',body:isSerious()?'دخل‌وخرج امروز را ثبت کن.':'سرورم، دخل‌وخرج امروز هنوز در دفتر ننشسته است.'})}}
     let perm=(await N.checkPermissions()).display;
-    if(perm!=='granted'&&(ask||list.length))perm=(await N.requestPermissions()).display;
+    if(perm!=='granted'&&(ask||all.length))perm=(await N.requestPermissions()).display;
     if(perm!=='granted')return false;
     const old=await N.getPending();if(old.notifications.length)await N.cancel({notifications:old.notifications.map(n=>({id:n.id}))});
-    list.sort((a,b)=>a.at-b.at);
-    if(list.length)await N.schedule({notifications:list.slice(0,60).map((x,i)=>({id:i+1,title:x.title,body:x.body,schedule:{at:x.at,allowWhileIdle:true}}))});
+    /* آلارم غیردقیق: نیازی به مجوز «آلارم و یادآور» ندارد */
+    if(all.length)await N.schedule({notifications:all.map(x=>({id:x.id,title:x.title,body:x.body,isExactNotification:false,schedule:{at:x.at,allowWhileIdle:true}}))});
     return true}).catch(()=>false)}
+const NOTIF='daftar-notif';
+function notifCfg(){let c;try{c=JSON.parse(localStorage.getItem(NOTIF))}catch{}return{daily:c?.daily!==false,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(c?.time)?c.time:'21:00'}}
+function setNotif(patch){try{localStorage.setItem(NOTIF,JSON.stringify({...notifCfg(),...patch}))}catch{}syncNotifs(true);if(tab==='settings')render()}
 async function testNotif(){if(!await syncNotifs(true))return toast('اجازهٔ اعلان داده نشده. از تنظیمات گوشی فعالش کن.');
-  await plug('LocalNotifications').schedule({notifications:[{id:999,title:'پیک شاهی',body:'سرورم، اعلان‌ها کار می‌کنند.',schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]});toast('تا چند لحظهٔ دیگر یک اعلان آزمایشی می‌رسد.')}
+  try{await plug('LocalNotifications').schedule({notifications:[{id:999,title:'پیک شاهی',body:'سرورم، اعلان‌ها کار می‌کنند.'}]});toast('اعلان آزمایشی فرستاده شد.')}catch{toast('اعلان فرستاده نشد.')}}
+function notifCard(){if(!native())return'';const c=notifCfg();
+  return`<section class="card"><h2>اعلان‌ها</h2><p class="muted">قسط: ۳ روز قبل و روز سررسید، ساعت ۱۰ صبح. ممکن است چند دقیقه دیرتر برسد.</p>
+  <button class="ghost" data-act="daily" aria-pressed="${c.daily}" style="margin-top:8px">یادآور ثبت روزانه: ${c.daily?'روشن':'خاموش'}</button>
+  ${c.daily?`<label style="margin-top:8px">ساعت یادآور<input type="time" id="dailyTime" value="${c.time}"></label>`:''}
+  <button class="primary" data-act="notif" style="margin-top:8px">اعلان آزمایشی</button></section>`}
 /* دستیار هوشمند: داخل Claude با خود Claude، بیرون از آن با کلید خودِ کاربر */
 const AIKEY='daftar-ai';
 let sample_=null,chat=[],asking=false,ask='';
@@ -384,21 +400,29 @@ const inClaude=()=>!!window.claude?.use;
 const aiCfg=()=>{try{return JSON.parse(localStorage.getItem(AIKEY))}catch{return null}};
 /* اتصال یک‌کلیکی OpenRouter (OAuth PKCE): کلید خودکار گرفته می‌شود */
 const ORV='daftar-or-verifier';
+let orUrl='';
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const canOR=()=>!!(window.isSecureContext&&crypto.subtle&&/^https?:$/.test(location.protocol));
+const canOR=()=>!!(window.isSecureContext&&crypto.subtle);
+/* در APK و فایل محلی برگشت خودکار ممکن نیست: کاربر کد را می‌چسباند */
+const byCode=()=>native()||!/^https?:$/.test(location.protocol);
+const orVer=()=>{try{return localStorage.getItem(ORV)}catch{return null}};
 async function orConnect(){
   const v=b64(crypto.getRandomValues(new Uint8Array(32))),c=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
   try{localStorage.setItem(ORV,v)}catch{return toast('این مرورگر اجازهٔ ذخیره نمی‌دهد.')}
-  location.assign('https://openrouter.ai/auth?callback_url='+encodeURIComponent(location.origin+location.pathname)+'&code_challenge='+c+'&code_challenge_method=S256')}
+  const q='code_challenge='+c+'&code_challenge_method=S256';
+  if(!byCode())return location.assign('https://openrouter.ai/auth?callback_url='+encodeURIComponent(location.origin+location.pathname)+'&'+q);
+  orUrl='https://openrouter.ai/auth?'+q+'&key_label=daftar';render();
+  if(native())location.assign(orUrl);else window.open(orUrl,'_blank','noopener')}
 async function orReturn(){
-  const code=new URLSearchParams(location.search).get('code');let v;try{v=localStorage.getItem(ORV)}catch{}
+  const code=new URLSearchParams(location.search).get('code'),v=orVer();
   if(!code||!v||inClaude())return;
-  history.replaceState(null,'',location.pathname);localStorage.removeItem(ORV);tab='ai';render();
+  history.replaceState(null,'',location.pathname);tab='ai';render();return orExchange(code,v)}
+async function orExchange(code,v){
   try{const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:v,code_challenge_method:'S256'})});
     const d=await r.json();if(!r.ok||!d.key)throw 0;
     localStorage.setItem(AIKEY,JSON.stringify({type:'openai',url:'https://openrouter.ai/api/v1',model:'openrouter/free',key:d.key}));
-    chat=[];render();toast('وصل شد. حالا سؤالت را بپرس.')}
-  catch{toast('اتصال کامل نشد. دوباره «اتصال» را بزن.')}}
+    localStorage.removeItem(ORV);orUrl='';chat=[];render();toast('وصل شد. حالا سؤالت را بپرس.')}
+  catch{toast('اتصال کامل نشد. کد را بررسی کن یا دوباره «اتصال» را بزن.')}}
 function aiContext(){const j=jal(today()),names=Object.fromEntries(state.accounts.map(a=>[a.id,a.name])),b=balances();
   return JSON.stringify({today:`${j.y}/${j.m}/${j.d}`,totals:totals(),accounts:state.accounts.map(a=>({name:a.name,balance:b[a.id]})),
     months:[...Array(6)].map((_,i)=>{let m=j.m-i,y=j.y;if(m<1){m+=12;y--}const d=monthData(y,m);return{month:`${y}/${m}`,income:d.in,expense:d.out,byCategory:d.cats}}),
@@ -429,7 +453,8 @@ function aiView(){const c=aiCfg();
     <label>کلید API<input type="password" id="aiKey" dir="ltr" autocomplete="off" placeholder="${c?'ذخیره شده؛ برای تغییر بنویس':''}"></label>
     <p class="muted">کلید فقط در همین مرورگر می‌ماند و در پشتیبان نمی‌آید. روی گوشی مشترک وارد نکن. موقع سؤال، خلاصهٔ داده‌های مالی‌ات برای همین سرویس فرستاده می‌شود و هزینه‌اش پای کلید توست.</p>
     <div class="actions"><button class="primary">ذخیرهٔ اتصال</button>${c?'<button type="button" class="danger" data-act="aiOff">قطع اتصال</button>':''}</div></form></details>`;
-  const orBox=inClaude()||c||native()?'':`<section class="card"><h2>اتصال با یک دکمه</h2>${canOR()?`<p class="muted">وارد حساب OpenRouter می‌شوی، اجازه می‌دهی و برمی‌گردی. مدل پیش‌فرض رایگان است و سقف روزانه دارد. خلاصهٔ داده‌های مالی‌ات موقع سؤال از این سرویس رد می‌شود.</p><button class="primary" data-act="orConnect" style="margin-top:8px;width:100%">اتصال</button>`:'<p class="muted">این دکمه وقتی کار می‌کند که اپ روی هاست با آدرس https باز شده باشد، نه مستقیم از فایل.</p>'}</section><p class="muted">یا دستی، با کلید خودت:</p>`;
+  const codeBox=byCode()&&orVer()?`<label style="margin-top:10px">کدی که در مرورگر دیدی<input type="text" id="orCode" dir="ltr" autocomplete="off" autocapitalize="off"></label><button class="primary" data-act="orCode" style="margin-top:8px;width:100%">تأیید کد</button><p class="muted">کد یک‌بارمصرف است و ۱۰ دقیقه اعتبار دارد.</p>${orUrl?`<p class="muted"><a href="${esc(orUrl)}" target="_blank" rel="noopener">صفحه باز نشد؟ اینجا بزن</a></p>`:''}`:'';
+  const orBox=inClaude()||c?'':`<section class="card"><h2>اتصال به OpenRouter</h2>${canOR()?`<p class="muted">${byCode()?'«اتصال» را بزن، در مرورگر وارد حساب OpenRouter شو و اجازه بده، کدی را که نشان می‌دهد کپی کن و اینجا بچسبان.':'وارد حساب OpenRouter می‌شوی، اجازه می‌دهی و برمی‌گردی.'} مدل پیش‌فرض رایگان است و سقف روزانه دارد. خلاصهٔ داده‌های مالی‌ات موقع سؤال از این سرویس رد می‌شود.</p><button class="primary" data-act="orConnect" style="margin-top:8px;width:100%">اتصال</button>${codeBox}`:'<p class="muted">این مرورگر از اتصال امن پشتیبانی نمی‌کند.</p>'}</section><p class="muted">یا دستی، با کلید خودت:</p>`;
   if(!inClaude()&&!c)return orBox+setup.replace('class="card" open','class="card"');
   return `<div class="dabir-hi">${DABIR}<b>${isSerious()?'دستیار':'دبیر خزانه'}</b></div>`+setup+(inClaude()?'<p class="muted">برای جواب دادن، خلاصهٔ داده‌های مالی‌ات برای Claude فرستاده می‌شود.</p>':'')+
     chat.map(m=>{const t=m.role==='assistant'&&m.content.match(/ثبت:\s*(.+)/);return`<div class="card msg ${m.role}">${m.role==='assistant'?DABIR:''}${esc(m.content)}${t&&parseQuick(t[1])?`<br><button class="primary" data-act="aiTx" data-v="${esc(t[1])}">بررسی و ثبت</button>`:''}</div>`}).join('')+
@@ -508,8 +533,8 @@ loan(){const l=state.loans.find(x=>x.id===loanId);if(!l)return views.loans();con
 ai:()=>aiView(),
 seals(){const a=seals();return`<section class="card"><h2>لقب تو: ${title()}</h2><p class="muted">${num(a.filter(x=>x[2]).length)} از ${num(a.length)} مُهر گرفته‌ای.</p></section>
   ${a.map(([n,h,ok])=>`<div class="card seal ${ok?'won':''}"><i></i><span><b>${n}</b><br><span class="muted">${ok?'گرفته‌ای':h}</span></span></div>`).join('')}`},
-settings(){return`${native()?'<section class="card"><h2>اعلان قسط‌ها</h2><p class="muted">۳ روز قبل و روز سررسید، ساعت ۱۰ صبح.</p><button class="primary" data-act="notif" style="margin-top:8px">فعال‌سازی و اعلان آزمایشی</button></section>':''}<section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
-  <section class="card"><h2>پشتیبان‌گیری</h2><p class="muted">هر چند وقت یک بار پشتیبان بگیر و جای امنی نگه دار.</p><div class="actions" style="margin:8px 0"><button class="primary" data-act="export">دانلود فایل</button><button class="ghost" data-act="copy">کپی متن</button></div>
+settings(){return`${lockCard()}${notifCard()}<section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
+  <section class="card"><h2>پشتیبان‌گیری</h2><p class="muted">پشتیبان با رمزی که خودت می‌گذاری قفل می‌شود. اگر رمز پشتیبان را فراموش کنی، آن فایل دیگر باز نمی‌شود. کلید دستیار داخلش نیست.</p><div class="actions" style="margin:8px 0"><button class="primary" data-act="export">فایل رمزدار</button><button class="ghost" data-act="copy">کپی متن رمزدار</button></div>
   <label>بازگردانی از فایل<input type="file" id="file" accept=".json,application/json"></label><label style="margin-top:8px">یا متن پشتیبان را اینجا بچسبان<textarea id="paste" rows="3" dir="ltr"></textarea></label><button class="ghost" data-act="paste" style="margin-top:8px">بازگردانی (داده‌های فعلی جایگزین می‌شود)</button></section>
   <section class="card"><p class="muted" style="margin-bottom:8px">${remote?'داده‌ها در حساب خصوصی خودت ذخیره می‌شوند.':'داده‌ها فقط در همین مرورگر ذخیره می‌شوند و با پاک‌کردن حافظهٔ مرورگر از بین می‌روند.'}</p><button class="danger" data-act="wipe">پاک کردن همهٔ داده‌ها</button></section>`}
 };
@@ -542,10 +567,11 @@ function openForm({title,values,fields,onSave,onDelete,label='ثبت'}){
     if(f.t==='select')return`<label>${f.label}<select data-k="${f.k}">${opt(f.opts,v[f.k])}</select></label>`;
     if(f.t==='date'){const j=jal(v.date),ny=jal(today()).y,ys=[...new Set([j.y,ny+1,ny,ny-1,ny-2,ny-3,ny-4,ny-5,ny-6,ny-7,ny-8])].sort((a,b)=>b-a);
       return`<div><label>${f.label||'تاریخ'}</label><div class="date"><select id="jd" aria-label="روز">${opt([...Array(31)].map((_,i)=>[i+1,plain(i+1)]),j.d)}</select><select id="jm" aria-label="ماه">${opt(MONTHS.map((n,i)=>[i+1,n]),j.m)}</select><select id="jy" aria-label="سال">${opt(ys.map(y=>[y,plain(y)]),j.y)}</select></div></div>`}
+    if(f.t==='pass')return`<label>${f.label}<input type="password" data-k="${f.k}" data-t="pass" autocomplete="off" dir="ltr" ${f.pin?'inputmode="numeric" maxlength="6"':'maxlength="100"'} value="${esc(v[f.k])}"></label>`;
     return`<label>${f.label}<input type="text" data-k="${f.k}" data-t="${f.t}" ${f.t==='num'?'inputmode="decimal"':''} maxlength="100" value="${esc(v[f.k])}"></label>`;
   }
   function read(){sheet.querySelectorAll('[data-k]').forEach(e=>{const t=e.dataset.t,x=e.value;
-      v[e.dataset.k]=t==='amount'?+toEn(x).replace(/\D/g,''):t==='num'?parseFloat(toEn(x).replace(/[٫\/]/g,'.').replace(/[^\d.]/g,''))||0:x.trim()});
+      v[e.dataset.k]=t==='pass'?toEn(x):t==='amount'?+toEn(x).replace(/\D/g,''):t==='num'?parseFloat(toEn(x).replace(/[٫\/]/g,'.').replace(/[^\d.]/g,''))||0:x.trim()});
     if($('#jd')){const d=jToIso(+$('#jy').value,+$('#jm').value,+$('#jd').value);if(!d)return'این روز در آن ماه وجود ندارد.';v.date=d}}
   function draw(){sheet.innerHTML=`<form novalidate><div class="head"><h2>${esc(title)}</h2><button type="button" class="link" data-close>بستن</button></div>${fields(v).map(field).join('')}<p class="err" role="alert"></p><div class="actions"><button class="primary">${label}</button>${onDelete?'<button type="button" class="danger" data-del>حذف</button>':''}</div></form>`}
   draw();$('#veil').hidden=false;
@@ -631,6 +657,11 @@ const actions={
   loanForm:b=>loanForm(b.dataset.id),
   pay:b=>payForm(+b.dataset.n),
   orConnect:()=>orConnect(),
+  orCode:()=>{const c=$('#orCode').value.trim(),v=orVer();if(!c||!v)return toast('کد را بچسبان.');orExchange(c,v)},
+  daily:()=>setNotif({daily:!notifCfg().daily}),
+  lockSet:()=>lockForm(),
+  lockOff:()=>lockOffForm(),
+  lockBio:()=>lockBio(),
   notif:()=>testNotif(),
   serious:()=>{try{localStorage.setItem('daftar-serious',isSerious()?'0':'1')}catch{}chat=[];render();syncNotifs()},
   aiSend:()=>sendAi($('#ask').value),
@@ -643,20 +674,86 @@ const actions={
     mutate(s=>s.tx.push({id,...p,acc:s.accounts[0].id,to:'',at:Date.now()}));
     toast('ثبت شد.','برگرداندن',()=>{draft=text;drop('tx',id)})},
   fresh:()=>mutate(()=>{}),
-  export:async()=>{const data=JSON.stringify(state),name=`daftar-${today()}.json`;
+  export:()=>askNewPass(async pw=>{const data=await seal(JSON.stringify(state),pw),name=`daftar-${today()}.json`;
     if(native()){try{const f=await plug('Filesystem').writeFile({path:name,data,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:name,files:[f.uri]})}catch{toast('اشتراک‌گذاری انجام نشد. «کپی متن» را هم می‌توانی بزنی.')}return}
     if(downloads){try{await downloads.save({filename:name,data});toast('فایل پشتیبان آماده شد.')}catch{toast('دانلود انجام نشد.')}}
     else if(!window.claude?.use){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-    else toast('دانلود اینجا ممکن نیست؛ «کپی متن» را بزن.')},
-  copy:async()=>{const data=JSON.stringify(state);try{await navigator.clipboard.writeText(data);toast('کپی شد.')}catch{$('#paste').value=data;$('#paste').select();toast('متن را از کادر پایین کپی کن.')}},
+    else toast('دانلود اینجا ممکن نیست؛ «کپی متن» را بزن.')}),
+  copy:()=>askNewPass(async pw=>{const data=await seal(JSON.stringify(state),pw);try{await navigator.clipboard.writeText(data);toast('کپی شد.')}catch{$('#paste').value=data;$('#paste').select();toast('متن را از کادر پایین کپی کن.')}}),
   paste:()=>restore($('#paste').value),
   wipe:b=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='همه‌چیز پاک شود؟ دوباره بزن';return}if(mutate(s=>Object.assign(s,blank())))toast('همهٔ داده‌ها پاک شد.')}
 };
-function restore(text){let s;try{s=clean(JSON.parse(text))}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
+function restore(text){let o;try{o=JSON.parse(text)}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
+  if(o?.app==='daftar'&&o.enc)return openForm({title:'رمز پشتیبان',label:'بازگردانی',values:{p:''},fields:()=>[{t:'pass',k:'p',label:'رمز این پشتیبان'}],
+    onSave:v=>{if(!v.p)return'رمز را بنویس.';unseal(o,v.p).then(t=>apply(JSON.parse(t)),()=>toast('رمز درست نیست یا فایل خراب است.'))}});
+  apply(o)}
+function apply(o){let s;try{s=clean(o)}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
   if(mutate(x=>Object.assign(x,s)))toast('پشتیبان بازگردانده شد.')}
+
+/* رمزنگاری: کلید از رمز کاربر با PBKDF2 ساخته می‌شود و داده با AES-GCM قفل می‌شود */
+const enB=u=>{let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)};
+const deB=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const stretch=async(pw,salt,iter)=>crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']),256);
+const aes=async(pw,salt,iter)=>crypto.subtle.importKey('raw',await stretch(pw,salt,iter),'AES-GCM',false,['encrypt','decrypt']);
+async function seal(text,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=600000;
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes(pw,salt,iter),new TextEncoder().encode(text));
+  return JSON.stringify({app:'daftar',enc:1,iter,salt:enB(salt),iv:enB(iv),data:enB(new Uint8Array(data))})}
+async function unseal(o,pw){const iter=Number(o.iter);if(!(iter>0&&iter<=2000000))throw 0;
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:deB(o.iv)},await aes(pw,deB(o.salt),iter),deB(o.data)))}
+function askNewPass(done){if(!crypto.subtle)return toast('این مرورگر رمزنگاری را پشتیبانی نمی‌کند.');
+  openForm({title:'رمز برای پشتیبان',label:'ساخت پشتیبان',values:{a:'',b:''},fields:()=>[{t:'pass',k:'a',label:'رمز (دست‌کم ۸ نویسه)'},{t:'pass',k:'b',label:'تکرار رمز'}],
+    onSave:v=>{if(v.a.length<8)return'رمز باید دست‌کم ۸ نویسه باشد.';if(v.a!==v.b)return'دو رمز یکی نیستند.';toast('در حال قفل کردن…');done(v.a)}})}
+
+/* قفل اپ */
+const LOCK='daftar-lock';
+let bioOk=false,hiddenAt=0;
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LOCK))}catch{return null}};
+const saveLock=c=>{try{localStorage.setItem(LOCK,JSON.stringify(c));return true}catch{toast('این مرورگر اجازهٔ ذخیره نمی‌دهد.');return false}};
+const pinHash=async(pin,salt)=>enB(new Uint8Array(await stretch(pin,deB(salt),200000)));
+const lockable=()=>!inClaude()&&!!crypto.subtle;
+function lockCard(){if(!lockable())return'';const c=lockCfg();
+  return`<section class="card"><h2>قفل اپ</h2><p class="muted">${c?'اپ موقع باز شدن، و بعد از ۳۰ ثانیه بیرون ماندن، قفل می‌شود.':'با یک رمز ۴ تا ۶ رقمی، کسی که گوشی‌ات دستش است دفتر را نمی‌بیند.'}</p><div class="actions" style="margin-top:8px"><button class="primary" data-act="lockSet">${c?'تغییر رمز':'گذاشتن رمز'}</button>${c?'<button class="ghost" data-act="lockOff">برداشتن قفل</button>':''}</div>${c&&bioOk?`<button class="ghost" data-act="lockBio" aria-pressed="${!!c.bio}" style="margin-top:8px">باز کردن با اثر انگشت: ${c.bio?'روشن':'خاموش'}</button>`:''}</section>`}
+function lockForm(){const old=lockCfg();
+  openForm({title:old?'تغییر رمز':'رمز ورود',label:'ذخیره',values:{o:'',a:'',b:''},fields:()=>[old&&{t:'pass',pin:1,k:'o',label:'رمز فعلی'},{t:'pass',pin:1,k:'a',label:'رمز تازه (۴ تا ۶ رقم)'},{t:'pass',pin:1,k:'b',label:'تکرار رمز تازه'}].filter(Boolean),
+    onSave:v=>{if(!/^\d{4,6}$/.test(v.a))return'رمز باید ۴ تا ۶ رقم باشد.';if(v.a!==v.b)return'دو رمز یکی نیستند.';
+      (async()=>{if(old&&await pinHash(v.o,old.salt)!==old.hash)return toast('رمز فعلی درست نیست.');
+        const salt=enB(crypto.getRandomValues(new Uint8Array(16)));if(saveLock({salt,hash:await pinHash(v.a,salt),bio:!!old?.bio})){render();toast('رمز ذخیره شد.')}})()}})}
+function lockOffForm(){const c=lockCfg();
+  openForm({title:'برداشتن قفل',label:'برداشتن',values:{o:''},fields:()=>[{t:'pass',pin:1,k:'o',label:'رمز فعلی'}],
+    onSave:v=>{(async()=>{if(await pinHash(v.o,c.salt)!==c.hash)return toast('رمز درست نیست.');localStorage.removeItem(LOCK);render();toast('قفل برداشته شد.')})()}})}
+const verifyBio=()=>plug('NativeBiometric').verifyIdentity({reason:'باز کردن دفتر',title:'دفتر دخل‌وخرج',negativeButtonText:'ورود با رمز'});
+async function lockBio(){const c=lockCfg();if(!c)return;
+  if(!c.bio){try{await verifyBio()}catch{return toast('اثر انگشت تأیید نشد.')}}
+  saveLock({...c,bio:!c.bio});render()}
+async function checkBio(){if(!native())return;try{bioOk=!!(await plug('NativeBiometric').isAvailable()).isAvailable}catch{}if(tab==='settings')render()}
+const behind=on=>['#app','nav','#veil'].forEach(q=>$(q).inert=on);
+function unlock(){$('#lock')?.remove();behind(false)}
+function lock(){const c=lockCfg();if(!c||!lockable()||$('#lock'))return;
+  const el=document.createElement('div');el.id='lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+  el.innerHTML=`<form novalidate><h2>دفتر قفل است</h2><label>رمز ورود<input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off" dir="ltr"></label><p class="err" role="alert"></p><button class="primary">باز کن</button>${c.bio&&native()?'<button type="button" class="ghost" data-bio>اثر انگشت</button>':''}<button type="button" class="link" data-forgot>رمز را فراموش کرده‌ام</button></form>`;
+  document.body.append(el);behind(true);document.activeElement?.blur();
+  const err=el.querySelector('.err'),bio=()=>verifyBio().then(unlock,()=>{});
+  el.querySelector('form').onsubmit=async e=>{e.preventDefault();const k=lockCfg(),wait=Math.ceil(((k.until||0)-Date.now())/1000);
+    if(wait>0)return err.textContent=num(wait)+' ثانیهٔ دیگر دوباره امتحان کن.';
+    const pin=toEn(el.querySelector('#pin').value);
+    if(await pinHash(pin,k.salt)===k.hash){saveLock({...k,fails:0,until:0});return unlock()}
+    const fails=(k.fails||0)+1;saveLock({...k,fails,until:fails%5?0:Date.now()+30000});el.querySelector('#pin').value='';
+    err.textContent=fails%5?'رمز درست نیست.':'پنج بار اشتباه شد. ۳۰ ثانیه صبر کن.'};
+  el.querySelector('[data-bio]')?.addEventListener('click',bio);
+  el.querySelector('[data-forgot]').onclick=async e=>{const b=e.target;
+    if(!b.dataset.sure){b.dataset.sure=1;err.textContent='راه دور زدن قفل وجود ندارد. می‌توانی همه‌چیز را پاک کنی و بعد از فایل پشتیبان برگردانی.';b.textContent='پاک کردن همهٔ داده‌های این گوشی';return}
+    if(b.dataset.sure==='1'){b.dataset.sure=2;b.textContent='مطمئنی؟ برگشت ندارد';return}
+    [LS,LOCK,AIKEY,ORV].forEach(k=>localStorage.removeItem(k));
+    if(native())try{const N=plug('LocalNotifications'),p=await N.getPending();if(p.notifications.length)await N.cancel({notifications:p.notifications.map(n=>({id:n.id}))})}catch{}
+    location.reload()};
+  if(c.bio&&native())bio()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}
+  if(hiddenAt&&Date.now()-hiddenAt>30000)lock();hiddenAt=0;if(ready)syncNotifs()});
+document.addEventListener('change',e=>{if(e.target.id==='dailyTime'&&e.target.value)setNotif({time:e.target.value})});
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)actions[b.dataset.act](b)});
 document.addEventListener('input',e=>{if(e.target.id==='quick'){draft=e.target.value;preview()}if(e.target.id==='extra'){extra=+toEn(e.target.value).replace(/\D/g,'').slice(0,13);e.target.value=extra?num(extra):'';$('#free').innerHTML=freeResult()}if(e.target.id==='search'){query=e.target.value;$('#list').innerHTML=txList()}});
-document.addEventListener('change',e=>{if(e.target.id==='every'){every=+e.target.value;$('#free').innerHTML=freeResult()}if(e.target.id==='file'&&e.target.files[0])e.target.files[0].text().then(restore)});
+document.addEventListener('change',e=>{if(e.target.id==='every'){every=+e.target.value;$('#free').innerHTML=freeResult()}if(e.target.id==='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
 document.addEventListener('input',e=>{if(e.target.id==='ask')ask=e.target.value});
 document.addEventListener('change',e=>{if(e.target.id==='aiType'){const a=e.target.value==='anthropic';$('#aiUrl').value=a?'https://api.anthropic.com':'';$('#aiModel').value=a?'claude-sonnet-5-6':''}});
 document.addEventListener('submit',e=>{if(e.target.id!=='aiForm')return;e.preventDefault();
@@ -668,7 +765,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='aiForm')return;e.preven
   chat=[];render();toast('اتصال ذخیره شد.')});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ask'){e.preventDefault();sendAi(e.target.value)}if(e.key==='Escape')closeForm();if(e.key==='Enter'&&e.target.id==='quick'){e.preventDefault();actions.quickSave()}});
 addEventListener('storage',e=>{if(e.key===LS&&!remote)loadLocal()});
-function start(d){if(d&&views[d.tab])tab=d.tab;draft=d?.draft||'';loanId=d?.loanId||'';gate();init();orReturn()}
+function start(d){if(d&&views[d.tab])tab=d.tab;draft=d?.draft||'';loanId=d?.loanId||'';lock();gate();init();orReturn();checkBio()}
 window.claude?.hot?.snapshot(()=>({tab,draft,loanId}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
