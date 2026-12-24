@@ -218,7 +218,7 @@ function clean(o){
     presets:L(o.presets).map(p=>({id:S(p.id),title:S(p.title),amount:N(p.amount),cat:S(p.cat)})),
     debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done})),
     assets:L(o.assets).map(a=>({id:S(a.id),name:S(a.name),qty:N(a.qty),price:N(a.price)})),
-    hold:Object.fromEntries(Object.entries(o.hold||{}).filter(([k,h])=>MKEYS.has(k)&&N(h?.q)>0).map(([k,h])=>[k,{q:N(h.q),c:Math.max(0,N(h.c))}])),
+    hold:Object.fromEntries(Object.entries(o.hold||{}).filter(([k,h])=>(MKEYS.has(k)||/^[A-Z0-9]{1,15}$/.test(k))&&N(h?.q)>0).map(([k,h])=>[k,{q:N(h.q),c:Math.max(0,N(h.c))}])),
     loans:L(o.loans).map(l=>({id:S(l.id),name:S(l.name),principal:N(l.principal),amount:N(l.amount),count:Math.min(600,Math.max(1,Math.round(N(l.count)))),date:D(l.date),
       paid:Object.fromEntries(Object.entries(l.paid||{}).map(([k,v])=>[S(k),S(v)]))})),
     tx:o.tx.filter(t=>['in','out','xfer','setin','setout'].includes(t.type)).map(t=>({id:S(t.id),type:t.type,amount:N(t.amount),cat:S(t.cat),note:S(t.note),date:D(t.date),acc:S(t.acc),to:S(t.to),at:N(t.at)}))}}
@@ -504,7 +504,19 @@ const trio=d=>`<div class="trio"><div><span class="muted">درآمد</span><b cl
 /* قیمت لحظه‌ای: طلا و ارز از TGJU، رمزارز از نوبیتکس و در صورت نبود از والکس */
 const PKEY='daftar-prices';
 let prices=(()=>{try{const c=JSON.parse(localStorage.getItem(PKEY));if(c&&c.p)return c}catch{}return{at:0,p:{}}})(),loading=false,failed=[];
-const mName=k=>MARKET.flatMap(g=>g[1]).find(x=>x[0]===k)?.[1]||k;
+/* همهٔ رمزارزهایی که صرافی‌ها فهرست می‌کنند، علاوه بر فهرست ثابت */
+const mItem=k=>MARKET.flatMap(g=>g[1]).find(x=>x[0]===k)||[k,prices.p[k]?.n||k,prices.p[k]?.n||k];
+const mName=k=>mItem(k)[1];
+const isCoin=k=>/^[A-Z0-9]+$/.test(k);
+const usdOf=k=>{const x=prices.p[k];if(!x)return 0;if(x.u)return x.u;const r=prices.p[isCoin(k)?'USDT':'price_dollar_rl']?.v;return r?x.v/r:0};
+const usdText=v=>'$'+v.toLocaleString('en-US',v>=1?{maximumFractionDigits:2}:{maximumSignificantDigits:4});
+const toman=v=>v>=100?num(v):v.toLocaleString('fa-IR',{maximumSignificantDigits:4});
+let coinQ='',allCoins=false;
+const fold=t=>toEn(String(t)).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\-]/g,'');
+function coinList(){const top=MARKET[2][1].map(x=>x[0]),rest=Object.keys(prices.p).filter(k=>isCoin(k)&&!top.includes(k)).sort(),q=fold(coinQ),all=[...top,...rest];
+  const list=q?all.filter(k=>fold(k).includes(q)||fold(mName(k)).includes(q)):allCoins?all:top;
+  return (list.map(k=>marketRow(mItem(k))).join('')||'<p class="muted">رمزارزی با این نام پیدا نشد.</p>')+(!q&&rest.length?`<button class="link" data-act="allCoins" style="margin-top:8px">${allCoins?'فقط رمزارزهای اصلی':'نمایش همه ('+num(all.length)+' رمزارز)'}</button>`:'')}
+function holdUsd(){return sum(Object.entries(state.hold).map(([k,h])=>h.q*usdOf(k)))}
 function holdValue(){return sum(Object.entries(state.hold).map(([k,h])=>prices.p[k]?h.q*prices.p[k].v:0))}
 async function getJSON(url){
   if(native()){const r=await plug('CapacitorHttp').request({url,method:'GET',connectTimeout:8000,readTimeout:8000});if(r.status!==200)throw 0;return typeof r.data==='string'?JSON.parse(r.data):r.data}
@@ -516,10 +528,26 @@ async function fromTgju(){let d;for(const h of['call1','call5','call3']){try{d=a
 const COINS=MARKET[2][1].map(x=>x[0]);
 async function fromNobitex(){const d=await getJSON('https://apiv2.nobitex.ir/market/stats?srcCurrency='+COINS.filter(c=>c!=='TON').join(',').toLowerCase()+'&dstCurrency=rls'),out={};
   for(const c of COINS){const x=d?.stats?.[c.toLowerCase()+'-rls'],v=price(x?.latest)/10;if(v)out[c]={v,ch:parseFloat(x.dayChange)||0}}return out}
+const okCoin=c=>/^[A-Z0-9]{1,15}$/.test(c);
+/* هر بازار: قیمت تومانی (v)، دلاری (u)، نام فارسی (n) */
 async function fromWallex(){const d=await getJSON('https://api.wallex.ir/v1/markets'),out={};
-  for(const c of COINS){const x=d?.result?.symbols?.[c+'TMN']?.stats,v=price(x?.lastPrice);if(v)out[c]={v,ch:parseFloat(x['24h_ch'])||0}}return out}
+  for(const m of Object.values(d?.result?.symbols||{})){const c=m.baseAsset,q=m.quoteAsset,v=price(m.stats?.lastPrice);if(!v||!okCoin(c)||(q!=='TMN'&&q!=='USDT'))continue;
+    const o=out[c]||(out[c]={v:0,u:0,ch:0,n:String(m.faBaseAsset||'').slice(0,40)});
+    if(q==='TMN'){o.v=v;o.ch=parseFloat(m.stats['24h_ch'])||0}else{o.u=v;if(!o.v)o.ch=parseFloat(m.stats['24h_ch'])||0}}
+  return out}
+async function fromBitpin(){const d=await getJSON('https://api.bitpin.ir/api/v1/mkt/tickers/'),out={};
+  for(const m of Array.isArray(d)?d:[]){const[c,q]=String(m.symbol).split('_'),v=price(m.price);if(!v||!okCoin(c)||(q!=='IRT'&&q!=='USDT'))continue;
+    const o=out[c]||(out[c]={v:0,u:0,ch:0});
+    if(q==='IRT'){o.v=v;o.ch=parseFloat(m.daily_change_price)||0}else{o.u=v;if(!o.v)o.ch=parseFloat(m.daily_change_price)||0}}
+  return out}
+/* اولویت: نوبیتکس، بعد والکس، بعد بیت‌پین؛ اگر فقط قیمت تتری باشد، تومانی از نرخ تتر */
+function mergeCoins(n,w,b){const out={};
+  for(const src of[b,w,n])for(const[c,x]of Object.entries(src)){const o=out[c]||(out[c]={v:0,u:0,ch:0});if(x.v){o.v=x.v;o.ch=x.ch}else if(!o.v)o.ch=x.ch;if(x.u)o.u=x.u;if(x.n)o.n=x.n}
+  const t=out.USDT?.v||prices.p.USDT?.v;if(out.USDT)out.USDT.u=1;
+  for(const[c,o]of Object.entries(out)){if(!o.v&&o.u&&t)o.v=o.u*t;if(!o.v)delete out[c]}
+  return out}
 async function loadPrices(manual){if(loading||inClaude())return;loading=true;if(tab==='assets')render();
-  const[t,n,w]=await Promise.all([fromTgju,fromNobitex,fromWallex].map(f=>f().catch(()=>({})))),coin={...w,...n},now=Date.now();
+  const[t,n,w,bp]=await Promise.all([fromTgju,fromNobitex,fromWallex,fromBitpin].map(f=>f().catch(()=>({})))),coin=mergeCoins(n,w,bp),now=Date.now();
   failed=[!Object.keys(t).length&&'طلا و ارز',!Object.keys(coin).length&&'رمزارز'].filter(Boolean);
   for(const[k,x]of Object.entries({...t,...coin}))prices.p[k]={...x,at:now};
   if(failed.length<2){prices.at=now;try{localStorage.setItem(PKEY,JSON.stringify(prices))}catch{}}
@@ -530,21 +558,23 @@ const clock=t=>new Date(t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-
 const pct=c=>c?`<span class="amt ${c>0?'in':'out'}">${c>0?'▲':'▼'} ${Math.abs(c).toLocaleString('fa-IR',{maximumFractionDigits:2})}٪</span>`:'';
 function marketRow([k,name,unit],mine){const x=prices.p[k],h=state.hold[k];
   const old=x&&Date.now()-x.at>600000;
-  let sub=x?`${num(x.v)} تومان${old?' · قیمت قدیمی':''}`:'قیمت هنوز نیامده',side=x?pct(x.ch):'';
+  const u=usdOf(k),isUsd=k==='price_dollar_rl';
+  let sub=x?`${toman(x.v)} تومان${u&&!isUsd?` · <bdi>${usdText(u)}</bdi>`:''}${old?' · قیمت قدیمی':''}`:'قیمت هنوز نیامده',side=x?pct(x.ch):'';
   if(mine){const gain=x&&h.c?h.q*(x.v-h.c):null;
-    sub=`${qty(h.q)} ${esc(unit)} × ${x?num(x.v):'؟'}${gain!==null?` · ${gain>=0?'سود':'ضرر'} <span class="amt ${gain>=0?'in':'out'}">${num(Math.abs(gain))}</span>`:''}`;
-    side=`<span class="amt">${x?num(h.q*x.v):'—'}</span>`}
+    sub=`${qty(h.q)} ${esc(unit)} × ${x?toman(x.v):'؟'}${gain!==null?` · ${gain>=0?'سود':'ضرر'} <span class="amt ${gain>=0?'in':'out'}">${num(Math.abs(gain))}</span>`:''}`;
+    side=`<span style="text-align:end"><span class="amt">${x?num(h.q*x.v):'—'}</span>${u?`<span class="muted" style="display:block"><bdi>${usdText(h.q*u)}</bdi></span>`:''}</span>`}
   return`<button class="row" data-act="hold" data-id="${k}"><span class="tile">${esc(name.charAt(0))}</span><span class="grow"><b>${esc(name)}</b><span class="muted">${sub}</span></span>${side}</button>`}
-function marketCards(){const t=totals(),usd=prices.p.price_dollar_rl?.v,held=MARKET.flatMap(g=>g[1]).filter(x=>state.hold[x[0]]),missing=held.some(x=>!prices.p[x[0]]);
+function marketCards(){const t=totals(),usd=prices.p.price_dollar_rl?.v||prices.p.USDT?.v,held=Object.keys(state.hold).map(mItem),missing=held.some(x=>!prices.p[x[0]]);
   const status=inClaude()?'قیمت زنده اینجا در دسترس نیست؛ در اپ اندروید نشان داده می‌شود.':loading?'در حال گرفتن قیمت‌ها…':prices.at?'آخرین به‌روزرسانی: '+clock(prices.at)+(failed.length?' · قیمت '+failed.join(' و ')+' نیامد':''):'هنوز قیمتی گرفته نشده.';
-  return`<section class="hero"><small>کل دارایی تو</small><div class="big">${num(t.net)}<span>تومان</span></div>${usd?`<small>حدود ${num(t.net/usd)} دلار</small>`:''}
+  return`<section class="hero"><small>کل دارایی تو</small><div class="big"${num(t.net).length>11?' style="font-size:8vw"':''}>${num(t.net)}<span>تومان</span></div>${usd?`<small>حدود ${num(holdUsd()+(t.net-t.market)/usd)} دلار</small>`:''}
     <div class="stats"><div><small>موجودی حساب‌ها</small><b>${num(t.cash)}</b></div><div><small>طلا، ارز و سایر دارایی‌ها</small><b>${num(t.assets)}</b></div><div><small>طلب‌ها</small><b>${num(t.owed)}</b></div><div><small>بدهی و وام</small><b>${num(t.owe)}</b></div></div></section>
-  <section class="card"><div class="head"><h2>دارایی بازار من</h2><span class="amt">${num(t.market)}</span></div>${held.map(x=>marketRow(x,true)).join('')||'<p class="muted">روی هر مورد در فهرست پایین بزن و مقداری را که داری وارد کن.</p>'}${missing?'<p class="muted">موردِ بدون قیمت در جمع حساب نشده.</p>':''}</section>
+  <section class="card"><div class="head"><h2>دارایی بازار من</h2><span style="text-align:end"><span class="amt">${num(t.market)}</span>${usd&&t.market?`<span class="muted" style="display:block"><bdi>${usdText(holdUsd())}</bdi></span>`:''}</span></div>${held.map(x=>marketRow(x,true)).join('')||'<p class="muted">روی هر مورد در فهرست پایین بزن و مقداری را که داری وارد کن.</p>'}${missing?'<p class="muted">موردِ بدون قیمت در جمع حساب نشده.</p>':''}</section>
   <section class="card"><div class="head"><h2>قیمت لحظه‌ای</h2><button class="link" data-act="prices">به‌روزرسانی</button></div><p class="muted">${status}</p></section>
-  ${MARKET.map(g=>`<section class="card"><h2>${g[0]}</h2>${g[1].map(x=>marketRow(x)).join('')}</section>`).join('')}`}
-function holdForm(k){const item=MARKET.flatMap(g=>g[1]).find(x=>x[0]===k),h=state.hold[k],x=prices.p[k];
+  ${MARKET.slice(0,2).map(g=>`<section class="card"><h2>${g[0]}</h2>${g[1].map(x=>marketRow(x)).join('')}</section>`).join('')}
+  <section class="card"><h2>رمزارز</h2><input type="text" id="coinq" autocomplete="off" placeholder="جست‌وجو: بیت‌کوین یا BTC" value="${esc(coinQ)}"><div id="coins">${coinList()}</div></section>`}
+function holdForm(k){const item=mItem(k),h=state.hold[k],x=prices.p[k];
   openForm({title:item[1],label:'ذخیره',values:{q:h?.q||'',c:h?.c||0},fields:()=>[{t:'num',k:'q',label:'چقدر داری؟ ('+item[2]+')'},{t:'amount',k:'c',label:'قیمت خرید هر '+item[2]+' به تومان (دلخواه، برای سود و ضرر)'}],
-    onSave:v=>{const q=typeof v.q==='number'?v.q:0;if(!q)return'مقدار را وارد کن.';if(!mutate(s=>s.hold[k]={q,c:v.c||0}))return notSaved;toast(x?'ارزش امروز: '+num(q*x.v)+' تومان':'ذخیره شد.')},
+    onSave:v=>{const q=typeof v.q==='number'?v.q:0;if(!q)return'مقدار را وارد کن.';if(!mutate(s=>s.hold[k]={q,c:v.c||0}))return notSaved;toast(x?'ارزش امروز: '+num(q*x.v)+' تومان'+(usdOf(k)?' ('+usdText(q*usdOf(k))+')':''):'ذخیره شد.')},
     onDelete:h&&(()=>{mutate(s=>delete s.hold[k])})})}
 const views={
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
@@ -601,6 +631,7 @@ function render(){
   document.querySelectorAll('nav [data-act=tab]').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(tab==='home'){preview();if(focus==='quick')$('#quick').focus()}
   if(focus==='ask')$('#ask')?.focus();
+  if(focus==='coinq')$('#coinq')?.focus();
 }
 function preview(){const box=$('#preview');if(!box)return;const p=parseQuick(draft);
   box.innerHTML=!draft.trim()?'':!p?'<p class="muted">مبلغ را هم بنویس، مثلاً «۱۵۰ هزار قهوه».</p>':
@@ -694,6 +725,7 @@ function itemForm(key,id,title,values,fields,check,onDelete){const old=state[key
 const actions={
   tab:b=>{tab=b.dataset.v;render();scrollTo(0,0);if(tab==='assets')loadPrices()},
   prices:()=>loadPrices(true),
+  allCoins:()=>{allCoins=!allCoins;$('#coins').innerHTML=coinList()},
   hold:b=>holdForm(b.dataset.id),
   new:b=>txForm({type:b.dataset.v}),
   filter:b=>{filter=b.dataset.v;render()},
@@ -808,6 +840,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('input',e=>{if(e.target.id==='quick'){draft=e.target.value;preview()}if(e.target.id==='extra'){extra=+toEn(e.target.value).replace(/\D/g,'').slice(0,13);e.target.value=extra?num(extra):'';$('#free').innerHTML=freeResult()}if(e.target.id==='search'){query=e.target.value;$('#list').innerHTML=txList()}});
 document.addEventListener('change',e=>{if(e.target.id==='every'){every=+e.target.value;$('#free').innerHTML=freeResult()}if(e.target.id==='file'&&e.target.files[0]){e.target.files[0].text().then(restore);e.target.value=''}});
 document.addEventListener('input',e=>{if(e.target.id==='ask')ask=e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='coinq'){coinQ=e.target.value;$('#coins').innerHTML=coinList()}});
 document.addEventListener('change',e=>{if(e.target.id==='aiType'){const a=e.target.value==='anthropic';$('#aiUrl').value=a?'https://api.anthropic.com':'';$('#aiModel').value=a?'claude-sonnet-5-6':''}});
 document.addEventListener('submit',e=>{if(e.target.id!=='aiForm')return;e.preventDefault();
   const old=aiCfg(),type=$('#aiType').value,url=$('#aiUrl').value.trim(),model=$('#aiModel').value.trim();
