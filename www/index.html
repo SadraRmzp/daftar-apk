@@ -657,7 +657,7 @@ function allowance(){const now=today(),j=jal(now),b=balances(),use=new Set(state
   const spent=sum(state.tx.filter(t=>t.date===now&&t.type==='out'&&use.has(t.acc)&&!linked.has(t.id)&&t.cat!=='خانه و اجاره'&&t.cat!=='قسط وام').map(t=>t.amount));
   const pool=cash+spent-due,per=pool>0?Math.floor(pool/days/1000)*1000:0;
   return{cash,due,late:outs.filter(x=>x.date<now).length,missed:list.find(x=>x.kind==='in'&&x.date<=now),days,end,pay:next?pay:null,spent,pool,per,left:per-spent}}
-function allowanceCard(){if(!state.tx.length&&!state.accounts.some(a=>a.opening))return'';
+function allowanceCard(){if(!state.tx.length&&!state.accounts.some(a=>a.opening))return'<section class="card allow"><h2>سهم امروز</h2><p class="muted">اولین واریز را ثبت کن (مثلاً در «ثبت سریع» بنویس «واریز ۱۰ میلیون») تا بگویم امروز چقدر می‌توانی خرج کنی.</p></section>';
   if(state.accounts.every(a=>a.save))return'<section class="card allow"><h2>سهم امروز</h2><p class="muted">همهٔ حساب‌هایت «پس‌انداز» علامت خورده‌اند. یکی را «پول خرجی» کن تا سهم روزانه حساب شود.</p></section>';
   const a=allowance(),j=jal(today()),until=a.pay?`تا «${esc(a.pay.title)}» بعدی، ${shortDate(a.end)}`:`تا آخر ${MONTHS[j.m-1]}`;
   const main=a.pool<=0?`<b class="out">پول آزادی نمی‌ماند</b><p class="muted">${a.due?`پرداختی‌های ${until} از موجودی خرجی‌ات بیشتر یا برابر آن است.`:'موجودی خرجی‌ات صفر یا منفی است.'}</p>`
