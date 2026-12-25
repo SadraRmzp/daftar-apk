@@ -32,6 +32,7 @@ h2{font:700 15px/1.6 var(--body)}
 .hero small{opacity:.85}
 .big{font:400 42px/1.35 var(--disp);overflow-wrap:anywhere}
 .big span{font-size:18px;margin-inline-start:6px}
+.allow .big{font-size:34px;color:var(--turq)}.allow .big.out{color:var(--out)}.allow details{margin-top:6px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stats div{background:#0b163fb3;border-radius:12px;padding:6px 12px}
 .stats b{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -204,7 +205,7 @@ const MARKET=[['طلا و سکه',[['geram18','طلای ۱۸ عیار','گرم']
   ['ارز',[['price_dollar_rl','دلار آمریکا','دلار'],['price_eur','یورو','یورو'],['price_aed','درهم امارات','درهم'],['price_gbp','پوند انگلیس','پوند'],['price_try','لیر ترکیه','لیر']]],
   ['رمزارز',[['USDT','تتر','تتر'],['BTC','بیت‌کوین','بیت‌کوین'],['ETH','اتریوم','اتریوم'],['BNB','بایننس‌کوین','بایننس‌کوین'],['SOL','سولانا','سولانا'],['XRP','ریپل','ریپل'],['TRX','ترون','ترون'],['TON','تون‌کوین','تون‌کوین'],['DOGE','دوج‌کوین','دوج‌کوین'],['ADA','کاردانو','کاردانو'],['LTC','لایت‌کوین','لایت‌کوین']]]];
 const MKEYS=new Set(MARKET.flatMap(g=>g[1].map(x=>x[0])));
-const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0},{id:'a2',name:'نقد',opening:0}],
+const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0,save:''},{id:'a2',name:'نقد',opening:0,save:''}],
   presets:[{id:'p1',title:'قهوه',amount:150000,cat:'کافه و رستوران'},{id:'p2',title:'بنزین',amount:600000,cat:'حمل‌ونقل'},{id:'p3',title:'اسنپ',amount:200000,cat:'حمل‌ونقل'}],debts:[],assets:[],loans:[],hold:{},plans:[],tx:[]});
 function sample(){const s=blank();
   const T=(type,amount,cat,note,n)=>({id:uid(),type,amount,cat,note,date:ago(n),acc:'a1',to:'',at:Date.now()-n*864e5});
@@ -212,18 +213,19 @@ function sample(){const s=blank();
   s.debts=[{id:uid(),kind:'owed',who:'علی',amount:1500000,note:'',date:ago(3),done:false}];
   s.assets=[{id:uid(),name:'پس‌انداز طلا',qty:1,price:20000000}];return s}
 function clean(o){
-  if(!o||!Array.isArray(o.tx)||!Array.isArray(o.accounts)||!o.accounts.length)throw new Error('bad');
-  const S=v=>String(v??'').slice(0,200),N=v=>Number.isFinite(+v)?+v:0,D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:today(),L=v=>Array.isArray(v)?v:[];
-  return{accounts:o.accounts.map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening)})),
+  const L=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+  if(!o||!Array.isArray(o.tx)||!L(o.accounts).length)throw new Error('bad');
+  const S=v=>String(v??'').slice(0,200),N=v=>Number.isFinite(+v)?+v:0,D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:today();
+  return{accounts:L(o.accounts).map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening),save:a.save?'1':''})),
     presets:L(o.presets).map(p=>({id:S(p.id),title:S(p.title),amount:N(p.amount),cat:S(p.cat)})),
-    debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done})),
+    debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done,tx:S(d.tx),stx:S(d.stx)})),
     assets:L(o.assets).map(a=>({id:S(a.id),name:S(a.name),qty:N(a.qty),price:N(a.price)})),
     hold:Object.fromEntries(Object.entries(o.hold||{}).filter(([k,h])=>(MKEYS.has(k)||/^[A-Z0-9]{1,15}$/.test(k))&&N(h?.q)>0).map(([k,h])=>[k,{q:N(h.q),c:Math.max(0,N(h.c))}])),
     plans:L(o.plans).map(x=>({id:S(x.id),kind:x.kind==='in'?'in':'out',title:S(x.title),amount:N(x.amount),repeat:x.repeat==='once'?'once':'month',date:D(x.date),
       done:Object.fromEntries(Object.entries(x.done||{}).map(([k,v])=>[S(k),S(v)]))})),
     loans:L(o.loans).map(l=>({id:S(l.id),name:S(l.name),principal:N(l.principal),amount:N(l.amount),count:Math.min(600,Math.max(1,Math.round(N(l.count)))),date:D(l.date),
       paid:Object.fromEntries(Object.entries(l.paid||{}).map(([k,v])=>[S(k),S(v)]))})),
-    tx:o.tx.filter(t=>['in','out','xfer','setin','setout'].includes(t.type)).map(t=>({id:S(t.id),type:t.type,amount:N(t.amount),cat:S(t.cat),note:S(t.note),date:D(t.date),acc:S(t.acc),to:S(t.to),at:N(t.at)}))}}
+    tx:L(o.tx).filter(t=>['in','out','xfer','setin','setout'].includes(t.type)).map(t=>({id:S(t.id),type:t.type,amount:N(t.amount),cat:S(t.cat),note:S(t.note),date:D(t.date),acc:S(t.acc),to:S(t.to),at:N(t.at)}))}}
 
 /* ذخیره‌سازی: داخل claude.ai پایگاه دادهٔ خصوصیِ هر کاربر، بیرون از آن حافظهٔ مرورگر */
 const LS='daftar-dakhl-v1';
@@ -249,7 +251,15 @@ function save(){
   }
   known=next;
 }
-function loadLocal(){remote=null;const s=readLocal();state=s||sample();demo=!s;ready=true;render();syncNotifs()}
+/* دادهٔ خوانده‌نشده هرگز دور ریخته یا با نمونه جایگزین نمی‌شود */
+const BAD=LS+'-unreadable';
+const badCopy=()=>{try{return localStorage.getItem(BAD)}catch{return null}};
+function loadLocal(){remote=null;const s=readLocal();let raw=null;try{raw=localStorage.getItem(LS)}catch{}
+  if(!s&&raw){state=blank();demo=false;
+    try{localStorage.setItem(BAD,raw)}catch{ready=false;notice='دفتر خوانده نشد و جایی برای نسخهٔ پشتیبانش نیست. چیزی تغییر داده نمی‌شود.';return render()}
+    notice='دفتر قبلی خوانده نشد. یک نسخه از آن نگه داشته شده (در تنظیمات). اگر پشتیبان داری، همان را برگردان.'}
+  else{state=s||sample();demo=!s}
+  ready=true;render();syncNotifs()}
 function listen(){
   const timer=setTimeout(()=>{notice='هنوز به داده‌هایت وصل نشده‌ام…';render()},10000);
   remote.onSnapshot(snap=>{
@@ -271,12 +281,30 @@ async function init(){
     if(db&&id){remote=db.collection('data/users/'+id);return listen()}}catch{}
   loadLocal();
 }
-function mutate(fn){
+function mutate(fn,quiet){
   if(!ready){toast('هنوز در حال بارگذاری است.');return false}
   if(demo){state=blank();demo=false}
-  const had=new Set(state.tx.map(t=>t.id));fn(state);save();render();
-  const fresh=state.tx.filter(t=>!had.has(t.id));if(fresh.length===1&&fresh[0].type==='in'&&fresh[0].cat==='حقوق')coinRain();return true;
+  gen++;const had=new Set(state.tx.map(t=>t.id));fn(state);save();render();
+  const fresh=state.tx.filter(t=>!had.has(t.id));if(!quiet&&fresh.length===1&&fresh[0].type==='in'&&fresh[0].cat==='حقوق')coinRain();return true;
 }
+
+/* برگرداندن: فقط تا وقتی بعدش تغییر دیگری داده نشده */
+let gen=0;
+function undoable(msg,fn){const snap=JSON.stringify(demo?blank():state);if(!mutate(fn))return false;const g=gen;
+  toast(typeof msg==='function'?msg():msg,'برگرداندن',()=>{if(gen!==g)return toast('بعد از آن تغییر دیگری دادی؛ برگردانده نشد.');mutate(s=>Object.assign(s,clean(JSON.parse(snap))),true)});return true}
+/* گردشِ پولی که با یک طلب/بدهی ثبت شده؛ موردهای قدیمی از روی شرح و مبلغ پیدا می‌شوند */
+function debtMove(s,d,settle){const id=settle?d.stx:d.tx;if(id)return s.tx.find(t=>t.id===id);
+  const type=(d.kind==='owed')===settle?'setin':'setout',note=settle?'تسویه با '+d.who:(d.kind==='owed'?'قرض به ':'قرض از ')+d.who;
+  const used=new Set(s.debts.flatMap(x=>[x.tx,x.stx]));
+  const m=s.tx.filter(t=>!used.has(t.id)&&t.type===type&&t.amount===d.amount&&t.note===note&&(settle||t.date===d.date));return m.length===1?m[0]:undefined}
+/* پاک شدن یک پرداخت، علامتِ «پرداخت‌شده»‌اش را هم برمی‌دارد */
+function unlink(s,id){let msg='';
+  for(const l of s.loans)for(const n in l.paid)if(l.paid[n]===id){delete l.paid[n];msg='قسط '+num(+n)+' «'+l.name+'» دوباره پرداخت‌نشده شد.'}
+  for(const p of s.plans)for(const k in p.done)if(p.done[k]===id){delete p.done[k];msg='«'+p.title+'» دوباره به «پیش رو» برگشت.'}
+  for(const d of s.debts){if(d.done&&debtMove(s,d,true)?.id===id){d.stx='';d.done=false;msg='حساب «'+d.who+'» دوباره باز شد.'}if(d.tx===id)d.tx=''}
+  s.tx=s.tx.filter(t=>t.id!==id);return msg}
+/* حسابی که خرج روزانه از آن است */
+const mainAcc=()=>(state.accounts.find(a=>!a.save)||state.accounts[0]).id;
 
 /* محاسبه‌ها */
 function balances(){const b={};state.accounts.forEach(a=>b[a.id]=a.opening);
@@ -426,13 +454,13 @@ async function orReturn(){
   if(!code||!v||inClaude())return;
   history.replaceState(null,'',location.pathname);tab='ai';render();return orExchange(code,v)}
 async function orExchange(code,v){
-  try{const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:v,code_challenge_method:'S256'})});
+  try{const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:v,code_challenge_method:'S256'})});
     const d=await r.json();if(!r.ok||!d.key)throw 0;
     localStorage.setItem(AIKEY,JSON.stringify({type:'openai',url:'https://openrouter.ai/api/v1',model:'openrouter/free',key:d.key}));
     localStorage.removeItem(ORV);orUrl='';chat=[];render();toast('وصل شد. حالا سؤالت را بپرس.')}
   catch{toast('اتصال کامل نشد. کد را بررسی کن یا دوباره «اتصال» را بزن.')}}
 function aiContext(){const j=jal(today()),names=Object.fromEntries(state.accounts.map(a=>[a.id,a.name])),b=balances();
-  return JSON.stringify({today:`${j.y}/${j.m}/${j.d}`,totals:totals(),accounts:state.accounts.map(a=>({name:a.name,balance:b[a.id]})),
+  const a=allowance();return JSON.stringify({today:`${j.y}/${j.m}/${j.d}`,totals:totals(),todayAllowance:{perDay:a.per,leftToday:a.left,spentToday:a.spent,days:a.days},accounts:state.accounts.map(a=>({name:a.name,balance:b[a.id]})),
     months:[...Array(6)].map((_,i)=>{let m=j.m-i,y=j.y;if(m<1){m+=12;y--}const d=monthData(y,m);return{month:`${y}/${m}`,income:d.in,expense:d.out,byCategory:d.cats}}),
     loans:state.loans.map(l=>{const i=loanInfo(l);return{name:l.name,installment:l.amount,count:l.count,paid:i.paid,remainingToPay:i.leftPay,remainingPrincipal:l.principal?Math.round(i.left):null,yearlyRate:l.principal?+i.rate.toFixed(1):null,nextDue:i.next?jal(i.next.date):null}}),
     debts:state.debts.filter(d=>!d.done).map(d=>({kind:d.kind,who:d.who,amount:d.amount})),assets:state.assets.map(a=>({name:a.name,value:a.qty*a.price})).concat(Object.entries(state.hold).map(([k,h])=>({name:mName(k),qty:h.q,value:prices.p[k]?Math.round(h.q*prices.p[k].v):null}))),
@@ -442,6 +470,7 @@ async function aiCall(history){
   if(sample_){const r=await sample_([{role:'user',content:aiRules()},{role:'assistant',content:'باشه.'},...history]);return r.text}
   const c=aiCfg(),anth=c.type==='anthropic';
   const res=await fetch(c.url.replace(/\/+$/,'')+(anth?'/v1/messages':'/chat/completions'),{method:'POST',
+    signal:AbortSignal.timeout(90000),
     headers:anth?{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{'content-type':'application/json',authorization:'Bearer '+c.key},
     body:JSON.stringify(anth?{model:c.model,max_tokens:2000,system:aiRules(),messages:history}:{model:c.model,messages:[{role:'system',content:aiRules()},...history]})});
   if(!res.ok)throw new Error(res.status===401?'کلید پذیرفته نشد.':res.status===404?'آدرس یا نام مدل درست نیست.':res.status===429?'سهمیه یا اعتبار سرویس تمام شده.':'سرویس خطا داد ('+res.status+').');
@@ -450,7 +479,7 @@ async function aiCall(history){
 async function sendAi(q){q=q.trim();if(!q||asking||!ready)return;
   chat.push({role:'user',content:q});ask='';asking=true;render();
   try{chat.push({role:'assistant',content:await aiCall(chat.slice(-9).filter((m,i)=>i||m.role==='user'))})}
-  catch(e){chat.pop();ask=q;toast(e instanceof TypeError?'اتصال برقرار نشد. اینترنت و آدرس سرویس را بررسی کن؛ شاید سرویس اجازهٔ اتصال از مرورگر ندهد.':inClaude()?'دستیار جواب نداد. کمی بعد دوباره امتحان کن.':e.message)}
+  catch(e){chat.pop();ask=q;toast(e?.name==='TimeoutError'?'جواب دستیار خیلی طول کشید. دوباره بپرس.':e instanceof TypeError?'اتصال برقرار نشد. اینترنت و آدرس سرویس را بررسی کن؛ شاید سرویس اجازهٔ اتصال از مرورگر ندهد.':inClaude()?'دستیار جواب نداد. کمی بعد دوباره امتحان کن.':e.message)}
   asking=false;if(tab==='ai')render()}
 function aiView(){const c=aiCfg();
   if(inClaude()&&!sample_)return'<p class="card muted">دستیار در این حالت در دسترس نیست.</p>';
@@ -468,30 +497,57 @@ function aiView(){const c=aiCfg();
     chat.map(m=>{const t=m.role==='assistant'&&m.content.match(/ثبت:\s*(.+)/);return`<div class="card msg ${m.role}">${m.role==='assistant'?DABIR:''}${esc(m.content)}${t&&parseQuick(t[1])?`<br><button class="primary" data-act="aiTx" data-v="${esc(t[1])}">بررسی و ثبت</button>`:''}</div>`}).join('')+
     (asking?`<p class="muted think" role="status">${DABIR} ${isSerious()?'در حال فکر کردن…':'دبیر دارد لوح‌ها را زیرورو می‌کند…'}</p>`:'')+
     (chat.length||isSerious()?'':'<p class="card">درود سرورم! دبیر خزانه آمادهٔ خدمت است. از دخل و خرج و خراج‌ها هرچه خواهید بپرسید.</p>')+
-    (chat.length?'':`<div class="chips">${['این ماه بیشتر پولم کجا رفت؟','وضعیت وام‌هام چطوره؟','چطور کمتر خرج کنم؟'].map(q=>`<button data-act="aiAsk" data-v="${q}">${q}</button>`).join('')}</div>`)+
+    (chat.length?'':`<div class="chips">${['امروز چقدر می‌توانم خرج کنم؟','این ماه بیشتر پولم کجا رفت؟','وضعیت وام‌هام چطوره؟','چطور کمتر خرج کنم؟'].map(q=>`<button data-act="aiAsk" data-v="${q}">${q}</button>`).join('')}</div>`)+
     `<div class="quick"><input type="text" id="ask" autocomplete="off" enterkeyhint="send" placeholder="سؤالت را بنویس" aria-label="سؤال" value="${esc(ask)}"><button class="primary" data-act="aiSend" ${asking?'disabled':''}>بپرس</button></div>`}
 
 /* ثبت سریع: جمله را به تراکنش تبدیل می‌کند */
-const KEYS={'کافه و رستوران':['رستوران','کافه','قهوه','ناهار','نهار','شام','فست','پیتزا','ساندویچ','صبحانه'],'خوراک':['نان','نون','میوه','سوپر','گوشت','مرغ','خوراک','لبنیات','برنج','بقالی'],'حمل‌ونقل':['بنزین','اسنپ','تپسی','تاکسی','مترو','اتوبوس','بلیط','بلیت','پارکینگ','ماشین'],'خانه و اجاره':['اجاره','رهن','شارژ ساختمان','خانه'],'قبض و شارژ':['قبض','برق','گاز','آب','اینترنت','شارژ','موبایل','تلفن'],'پوشاک':['لباس','کفش','مانتو','شلوار','پیراهن','کاپشن'],'درمان':['دارو','دکتر','ویزیت','دندان','آزمایش','درمان'],'تفریح':['سینما','سفر','کنسرت','بازی','تفریح','استخر'],'آموزش':['کتاب','کلاس','دوره','آموزش','دانشگاه','شهریه']};
-const NW={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'صد':100,'دویست':200,'سیصد':300,'پانصد':500,'پونصد':500,'نیم':.5};
+const KEYS={'کافه و رستوران':['اسنپ فود','اسنپ‌فود','اسنپفود','رستوران','کافه','قهوه','ناهار','نهار','شام','فست','پیتزا','ساندویچ','صبحانه'],'خوراک':['اسنپ مارکت','آب معدنی','آبمیوه','نان','نون','نانوایی','نونوایی','میوه','سوپر','گوشت','مرغ','خوراک','لبنیات','برنج','بقالی','شیرینی'],'حمل‌ونقل':['بنزین','پمپ','اسنپ','تپسی','تاکسی','مترو','اتوبوس','بلیط','بلیت','پارکینگ','ماشین'],'خانه و اجاره':['اجاره','رهن','شارژ ساختمان','خانه'],'قبض و شارژ':['قبض','برق','گاز','آب','اینترنت','شارژ','موبایل','تلفن'],'پوشاک':['لباس','کفش','مانتو','شلوار','پیراهن','کاپشن'],'درمان':['دارو','دکتر','ویزیت','دندان','آزمایش','درمان','بیمارستان'],'تفریح':['سینما','سفر','کنسرت','بازی','تفریح','استخر'],'آموزش':['کتاب','کلاس','دوره','آموزش','دانشگاه','شهریه']};
+/* عددهای حرفی: «صد و پنجاه هزار»، «دو میلیون و پونصد» */
+const NW={'نیم':.5,'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'چار':4,'پنج':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'پونزده':15,'شانزده':16,'شونزده':16,'هفده':17,'هیفده':17,'هجده':18,'هیجده':18,'نوزده':19,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90,'صد':100,'یکصد':100,'دویست':200,'سیصد':300,'چهارصد':400,'چارصد':400,'پانصد':500,'پونصد':500,'ششصد':600,'شیشصد':600,'هفتصد':700,'هشتصد':800,'نهصد':900};
 const MULT={'میلیارد':1e9,'میلیون':1e6,'ملیون':1e6,'هزار':1e3};
+function wordsToDigits(text){const w=text.split(/\s+/),out=[],isNum=x=>Object.hasOwn(NW,x),isMult=x=>Object.hasOwn(MULT,x);
+  for(let i=0;i<w.length;i++){
+    if(isMult(w[i])&&!/\d$/.test(out.at(-1)||'')&&w[i+1]==='و'&&isNum(w[i+2]))out.push('1'); // «هزار و پونصد»
+    if(!isNum(w[i])){out.push(w[i]);continue}
+    let v=NW[w[i]],j=i,last=v;
+    if(v>=1&&v<10&&w[i+1]==='صد'){v*=100;last=v;j++}
+    while(w[j+1]==='و'&&w[j+2]!=='نیم'&&isNum(w[j+2])&&((last>=100&&NW[w[j+2]]<100)||(last>=20&&NW[w[j+2]]<10))){last=NW[w[j+2]];v+=last;j+=2}
+    const next=w[j+1]==='و'&&w[j+2]==='نیم'?w[j+3]:w[j+1];
+    const money=isMult(next)||((next==='تومان'||next==='تومن')&&v>=10)||(next==='روز'&&(w[j+2]==='پیش'||w[j+2]==='قبل'))||(out.at(-1)==='و'&&isMult(out.at(-2)));
+    if(money&&!(w[i]==='نیم'&&out.at(-1)==='و')){out.push(String(v));i=j}else out.push(w[i])}
+  return out.join(' ')}
+/* عددی که بعدش این‌ها بیاید تعداد است، نه پول */
+const COUNT=/^\s*(تا|عدد|نفر|دونه|دانه|کیلو|گرم|لیتر|متر|بسته|روز|ماه|سال|هفته|شب|بار|جلد|جفت)(?=\s|$)/;
+function catOf(note){const ws=note.split(' ');
+  for(const[c,keys]of Object.entries(KEYS))if(keys.some(k=>k.includes(' ')?note.includes(k):ws.some(w=>k.length<=3?(w===k||w===k+'ی'||w.startsWith(k+'\u200c')):w.startsWith(k))))return c;
+  return'متفرقه'}
 function parseQuick(text){
-  let s=toEn(text).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/(\d)[٬,](?=\d{3})/g,'$1').replace(/(\d)[٫\/](?=\d)/g,'$1.');
-  s=s.replace(/(^|\s)(یک|یه|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|بیست|سی|چهل|پنجاه|صد|دویست|سیصد|پانصد|پونصد|نیم)(?=\s+(?:و\s+نیم\s+)?(?:میلیارد|میلیون|ملیون|هزار))/g,(m,a,w,o,all)=>w==='نیم'&&/و\s*$/.test(all.slice(0,o+a.length))?m:a+NW[w]);
+  let s=toEn(text).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/(\d)[٬,،](?=\d{3})/g,'$1').replace(/(\d)\.(?=\d{3}\.\d{3})/g,'$1').replace(/(\d)\.(?=000(?!\d))/g,'$1').replace(/(\d)[٫\/](?=\d)/g,'$1.')
+    .replace(/\u200c(?=(هزار|میلیون|میلیارد))/g,' ').replace(/(^|\s)(ده|بیست|سی|چهل|پنجاه|صد|دویست|سیصد|پانصد|پونصد)(?=(هزار|میلیون)(\s|$))/g,'$1$2 ');
+  s=wordsToDigits(s);
   const re=/(\d+(?:\.\d+)?)(\s*و\s*نیم)?\s*(میلیارد|میلیون|ملیون|هزار)?(\s*و\s*نیم)?/g,groups=[];let m,g=null;
-  while((m=re.exec(s))){const k=MULT[m[3]]||1,v=(+m[1]+(m[2]?.5:0)+(m[4]?.5:0))*k,end=m.index+m[0].trimEnd().length;
-    if(g&&/^\s*و\s*$/.test(s.slice(g.end,m.index))){g.v+=v;g.end=end;g.unit=g.unit||!!m[3]}else groups.push(g={v,start:m.index,end,unit:!!m[3]})}
-  if(!groups.length)return null;
-  const pick=groups.find(x=>x.unit)||groups.reduce((a,b)=>b.v>a.v?b:a);
-  let amount=Math.round(pick.v);if(!pick.unit&&amount<1000)amount*=1000;
+  while((m=re.exec(s))){const k=MULT[m[3]]||0,n=+m[1]+(m[2]?.5:0)+(m[4]?.5:0),end=m.index+m[0].trimEnd().length;
+    if(g&&/^\s*و\s*$/.test(s.slice(g.end,m.index))){
+      if(k&&!g.k&&g.v<1000&&n<g.v)g.v=(g.v+n)*k;                       // «۱۰۰ و ۵۰ هزار»
+      else if(!k&&g.k>=1e6&&n<1000&&!COUNT.test(s.slice(end)))g.v+=n*g.k/1000; // «۲ میلیون و ۵۰۰»
+      else g.v+=n*(k||1);
+      g.end=end;g.k=k||g.k}
+    else groups.push(g={v:n*(k||1),k,start:m.index,end})}
+  const plainNums=groups.filter(x=>x.v>=1000||!COUNT.test(s.slice(x.end)));
+  const pick=groups.find(x=>x.k)||groups.find(x=>/^\s*(تومان|تومن)/.test(s.slice(x.end)))||(plainNums.length?plainNums.reduce((a,b)=>b.v>a.v?b:a):null);
+  if(!pick)return null;
+  let amount=Math.round(pick.v);if(!pick.k&&amount<1000)amount*=1000;
   if(!amount)return null;
-  const rest=s.slice(0,pick.start)+' '+s.slice(pick.end);
-  const date=/پریروز/.test(rest)?ago(2):/دیروز|دیشب/.test(rest)?ago(1):today();
-  const type=/خرید|دادم|پرداخت|هزینه|خرج/.test(rest)?'out':/حقوق|درآمد|واریز|گرفتم|دریافت|فروختم|فروش|پروژه|عیدی|سود/.test(rest)?'in':'out';
-  const note=rest.replace(/(^|\s)(امروز|دیروز|پریروز|تومان|تومن|بابت)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().replace(/\d/g,c=>FA[c]);
-  const ws=note.split(' ');let cat='متفرقه';
-  if(type==='in')cat=/حقوق/.test(note)?'حقوق':/پروژه/.test(note)?'پروژه':/فروش|فروختم/.test(note)?'فروش':/هدیه|عیدی/.test(note)?'هدیه':'متفرقه';
-  else for(const[c,keys]of Object.entries(KEYS))if(keys.some(k=>k.length<=3?ws.some(w=>w===k||w===k+'ی'):note.includes(k))){cat=c;break}
+  let rest=s.slice(0,pick.start)+' '+s.slice(pick.end),date=today();
+  const back=rest.match(/(\d{1,3})\s*روز\s*(پیش|قبل)/);
+  if(back){date=ago(+back[1]);rest=rest.replace(back[0],' ')}
+  else date=/پریروز|پریشب/.test(rest)?ago(2):/دیروز|دیشب/.test(rest)?ago(1):date;
+  const note=rest.replace(/(^|\s)(امروز|دیروز|دیشب|پریروز|پریشب|تومان|تومن|بابت)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().replace(/\d/g,c=>FA[c]);
+  const out=catOf(note);
+  const type=/خرید|دادم|پرداخت|هزینه|خرج|(واریز|ریختم)\s*(کردم|زدم)/.test(rest)?'out'
+    :/حقوق|درآمد|واریز|دریافت|فروختم|(^|\s)(فروش(?!گاه|نده|ی)|پروژه|عیدی|سود|پاداش|دستمزد)/.test(rest)?'in'
+    :/گرفتم/.test(rest)&&(/(^|\s)(وام|قرض|پول|طلب|کرایه)/.test(rest)||(out==='متفرقه'&&/(^|\s)از\s/.test(rest)&&!/دیجی|سایت|مغازه|بازار|فروشگاه/.test(rest)))?'in':'out';
+  const cat=type==='out'?out:/حقوق/.test(note)?'حقوق':/پروژه/.test(note)?'پروژه':/فروش|فروختم/.test(note)?'فروش':/هدیه|عیدی/.test(note)?'هدیه':'متفرقه';
   return{type,amount,cat,note,date};
 }
 
@@ -540,7 +596,7 @@ const okCoin=c=>/^[A-Z0-9]{1,15}$/.test(c);
 /* هر بازار: قیمت تومانی (v)، دلاری (u)، نام فارسی (n) */
 async function fromWallex(){const d=await getJSON('https://api.wallex.ir/v1/markets'),out={};
   for(const m of Object.values(d?.result?.symbols||{})){const c=m.baseAsset,q=m.quoteAsset,v=price(m.stats?.lastPrice);if(!v||!okCoin(c)||(q!=='TMN'&&q!=='USDT'))continue;
-    const o=out[c]||(out[c]={v:0,u:0,ch:0,n:String(m.faBaseAsset||'').slice(0,40)});
+    const o=out[c]||(out[c]={v:0,u:0,ch:0,n:String(m.faBaseAsset||'').replace(/[<>&"'`]/g,'').slice(0,40)});
     if(q==='TMN'){o.v=v;o.ch=parseFloat(m.stats['24h_ch'])||0}else{o.u=v;if(!o.v)o.ch=parseFloat(m.stats['24h_ch'])||0}}
   return out}
 async function fromBitpin(){const d=await getJSON('https://api.bitpin.ir/api/v1/mkt/tickers/'),out={};
@@ -554,13 +610,14 @@ function mergeCoins(n,w,b){const out={};
   const t=out.USDT?.v||prices.p.USDT?.v;if(out.USDT)out.USDT.u=1;
   for(const[c,o]of Object.entries(out)){if(!o.v&&o.u&&t)o.v=o.u*t;if(!o.v)delete out[c]}
   return out}
-async function loadPrices(manual){if(loading||inClaude())return;loading=true;if(tab==='assets')render();
+function showPrices(){if(document.activeElement?.matches('#app input,#app textarea')){if($('#coins'))$('#coins').innerHTML=coinList()}else if(tab==='assets'||tab==='home')render()}
+async function loadPrices(manual){if(loading||inClaude())return;loading=true;if(tab==='assets')showPrices();
   const[t,n,w,bp]=await Promise.all([fromTgju,fromNobitex,fromWallex,fromBitpin].map(f=>f().catch(()=>({})))),coin=mergeCoins(n,w,bp),now=Date.now();
   sources=[['نوبیتکس',n],['والکس',w],['بیت‌پین',bp]].map(([name,o])=>name+': '+(Object.keys(o).length?num(Object.keys(o).length):'وصل نشد')).join(' · ');
   failed=[!Object.keys(t).length&&'طلا و ارز',!Object.keys(coin).length&&'رمزارز'].filter(Boolean);
   for(const[k,x]of Object.entries({...t,...coin}))prices.p[k]={...x,at:now};
   if(failed.length<2){prices.at=now;try{localStorage.setItem(PKEY,JSON.stringify(prices))}catch{}}
-  loading=false;if(tab==='assets'||tab==='home')render();if(manual&&failed.length)toast('قیمت '+failed.join(' و ')+' نیامد. اینترنت یا VPN را بررسی کن.')}
+  loading=false;showPrices();if(manual&&failed.length)toast('قیمت '+failed.join(' و ')+' نیامد. اینترنت یا VPN را بررسی کن.')}
 setInterval(()=>{if(tab==='assets'&&!document.hidden&&!$('#lock'))loadPrices()},60000);
 const qty=n=>n.toLocaleString('fa-IR',{maximumFractionDigits:8});
 const clock=t=>new Date(t).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});
@@ -572,7 +629,7 @@ function marketRow([k,name,unit],mine){const x=prices.p[k],h=state.hold[k];
   if(mine){const gain=x&&h.c?h.q*(x.v-h.c):null;
     sub=`${qty(h.q)} ${esc(unit)} × ${x?toman(x.v):'؟'}${gain!==null?` · ${gain>=0?'سود':'ضرر'} <span class="amt ${gain>=0?'in':'out'}">${num(Math.abs(gain))}</span>`:''}`;
     side=`<span style="text-align:end"><span class="amt">${x?num(h.q*x.v):'—'}</span>${u?`<span class="muted" style="display:block"><bdi>${usdText(h.q*u)}</bdi></span>`:''}</span>`}
-  return`<button class="row" data-act="hold" data-id="${k}"><span class="tile">${esc(name.charAt(0))}</span><span class="grow"><b>${esc(name)}</b><span class="muted">${sub}</span></span>${side}</button>`}
+  return`<button class="row" data-act="hold" data-id="${esc(k)}"><span class="tile">${esc(name.charAt(0))}</span><span class="grow"><b>${esc(name)}</b><span class="muted">${sub}</span></span>${side}</button>`}
 function marketCards(){const t=totals(),usd=prices.p.price_dollar_rl?.v||prices.p.USDT?.v,held=Object.keys(state.hold).map(mItem),missing=held.some(x=>!prices.p[x[0]]);
   const status=inClaude()?'قیمت زنده اینجا در دسترس نیست؛ در اپ اندروید نشان داده می‌شود.':loading?'در حال گرفتن قیمت‌ها…':prices.at?'آخرین به‌روزرسانی: '+clock(prices.at)+(failed.length?' · قیمت '+failed.join(' و ')+' نیامد':''):'هنوز قیمتی گرفته نشده.';
   return`<section class="hero"><small>کل دارایی تو</small><div class="big"${num(t.net).length>11?' style="font-size:8vw"':''}>${num(t.net)}<span>تومان</span></div>${usd?`<small>حدود ${num(holdUsd()+(t.net-t.market)/usd)} دلار</small>`:''}
@@ -586,14 +643,31 @@ function holdForm(k){const item=mItem(k),h=state.hold[k],x=prices.p[k];
     onSave:v=>{const q=typeof v.q==='number'?v.q:0;if(!q)return'مقدار را وارد کن.';if(!mutate(s=>s.hold[k]={q,c:v.c||0}))return notSaved;toast(x?'ارزش امروز: '+num(q*x.v)+' تومان'+(usdOf(k)?' ('+usdText(q*usdOf(k))+')':''):'ذخیره شد.')},
     onDelete:h&&(()=>{mutate(s=>delete s.hold[k])})})}
 /* پیش رو: قسط‌ها و واریز و برداشت‌های در راه تا ۳۰ روز */
-function upcoming(){const end=ago(-30),list=[];
+function upcoming(span=30){const end=ago(-span),list=[];
   for(const p of state.plans)for(let i=0;i<(p.repeat==='once'?1:600);i++){const date=p.repeat==='once'?p.date:dueDate(p,i);if(date>end)break;
     const j=jal(date),key=p.repeat==='once'?'once':j.y+'-'+j.m;if(!(key in p.done))list.push({date,kind:p.kind,title:p.title,amount:p.amount,id:p.id,key})}
   for(const l of state.loans)for(const r of loanInfo(l).rows)if(!r.paid&&r.date<=end)list.push({date:r.date,kind:'out',title:'قسط '+num(r.n)+' · '+l.name,amount:l.amount,loan:l.id,n:r.n});
   return list.sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==='in'?-1:1))}
+/* سهم امروز: پول خرجی منهای پرداختی‌های در راه، تقسیم بر روزهای مانده تا حقوق بعدی یا آخر ماه */
+function allowance(){const now=today(),j=jal(now),b=balances(),use=new Set(state.accounts.filter(a=>!a.save).map(a=>a.id)),cash=sum([...use].map(id=>b[id])),list=upcoming(45);
+  const pay=state.plans.filter(p=>p.kind==='in'&&p.repeat==='month').sort((x,y)=>y.amount-x.amount)[0],next=pay&&list.find(x=>x.id===pay.id&&x.date>now);
+  const end=next?next.date:jToIso(j.y,j.m,monthLen(j.y,j.m)),days=next?daysTo(end):monthLen(j.y,j.m)-j.d+1;
+  const outs=list.filter(x=>x.kind==='out'&&(next?x.date<end:x.date<=end)),due=sum(outs.map(x=>x.amount));
+  const linked=new Set([...state.loans.flatMap(l=>Object.values(l.paid)),...state.plans.flatMap(p=>Object.values(p.done))]);
+  const spent=sum(state.tx.filter(t=>t.date===now&&t.type==='out'&&use.has(t.acc)&&!linked.has(t.id)&&t.cat!=='خانه و اجاره'&&t.cat!=='قسط وام').map(t=>t.amount));
+  const pool=cash+spent-due,per=pool>0?Math.floor(pool/days/1000)*1000:0;
+  return{cash,due,late:outs.filter(x=>x.date<now).length,missed:list.find(x=>x.kind==='in'&&x.date<=now),days,end,pay:next?pay:null,spent,pool,per,left:per-spent}}
+function allowanceCard(){if(!state.tx.length&&!state.accounts.some(a=>a.opening))return'';
+  if(state.accounts.every(a=>a.save))return'<section class="card allow"><h2>سهم امروز</h2><p class="muted">همهٔ حساب‌هایت «پس‌انداز» علامت خورده‌اند. یکی را «پول خرجی» کن تا سهم روزانه حساب شود.</p></section>';
+  const a=allowance(),j=jal(today()),until=a.pay?`تا «${esc(a.pay.title)}» بعدی، ${shortDate(a.end)}`:`تا آخر ${MONTHS[j.m-1]}`;
+  const main=a.pool<=0?`<b class="out">پول آزادی نمی‌ماند</b><p class="muted">${a.due?`پرداختی‌های ${until} از موجودی خرجی‌ات بیشتر یا برابر آن است.`:'موجودی خرجی‌ات صفر یا منفی است.'}</p>`
+    :`<div class="big ${a.left<0?'out':''}">${num(Math.abs(a.left))}<span>تومان</span></div><p>${a.left<0?'امروز این‌قدر بیشتر از سهمت خرج کرده‌ای؛ سهم روزهای بعد کمتر می‌شود.':a.spent?'هنوز می‌توانی امروز خرج کنی.':'امروز می‌توانی تا این‌قدر خرج کنی.'}</p>
+      <div class="bar"><i style="width:${a.per?Math.min(100,a.spent/a.per*100):a.spent?100:0}%"></i></div><span class="muted">${a.spent?`خرج امروز ${num(a.spent)} از ${num(a.per)}`:`روزی ${num(a.per)}`} · ${until} · ${num(a.days)} روز</span>`;
+  const hint=a.missed?`<p class="muted">«${esc(a.missed.title)}» هنوز ثبت نشده. اگر پولش آمده، در «پیش رو» «انجام شد» را بزن تا حساب شود.</p>`:'';
+  return`<section class="card allow"><h2>سهم امروز</h2>${main}${hint}<details><summary class="link">چطور حساب شد؟</summary><p class="muted">موجودی خرجی${a.spent?' (پیش از خرج امروز)':''}: <b>${num(a.cash+a.spent)}</b><br>منهای پرداختی‌های در راه: <b>${num(a.due)}</b>${a.late?` (${num(a.late)} مورد عقب‌افتاده هم هست)`:''}<br>تقسیم بر <b>${num(a.days)}</b> روز.<br>فقط چیزهایی که در اپ ثبت شده حساب می‌شود. قسط یا پرداختی را که داده‌ای در «پیش رو» «انجام شد» بزن تا دوبار کم نشود. حساب پس‌انداز را در «بازار ← حساب‌ها» علامت بزن تا کنار بماند.</p></details></section>`}
 const shortDate=d=>{const j=jal(d);return plain(j.d)+' '+MONTHS[j.m-1]};
 function aheadView(){const cash=totals().cash,list=upcoming(),ins=sum(list.filter(x=>x.kind==='in').map(x=>x.amount)),outs=sum(list.filter(x=>x.kind==='out').map(x=>x.amount));
-  let bal=cash,short=null;for(const x of list){bal+=x.kind==='in'?x.amount:-x.amount;if(bal<0&&!short)short=x}
+  let bal=cash,short=null;for(const x of list){bal+=x.kind==='in'?x.amount:-x.amount;if(bal<0&&!short&&x.kind==='out')short=x}
   const rows=list.map(x=>{const d=daysTo(x.date),when=d<0?num(-d)+' روز عقب‌افتاده':d===0?'امروز':d===1?'فردا':num(d)+' روز دیگر';
     return`<div class="row"><button class="grow" style="text-align:start" ${x.loan?`data-act="loan" data-id="${esc(x.loan)}"`:`data-act="plan" data-id="${esc(x.id)}"`}><b>${esc(x.title)}</b><span class="muted">${shortDate(x.date)} · <span class="${d<0?'out':''}">${when}</span></span></button><span class="amt ${x.kind}">${x.kind==='in'?'+':'−'}${num(x.amount)}</span><button class="ghost" ${x.loan?`data-act="aheadPay" data-id="${esc(x.loan)}" data-n="${x.n}"`:`data-act="planDone" data-id="${esc(x.id)}" data-key="${x.key}"`}>انجام شد</button></div>`}).join('');
   return`<section class="hero"><small>بعد از ۳۰ روز برایت می‌ماند</small><div class="big"${num(bal).length>11?' style="font-size:8vw"':''}>${bal<0?'−':''}${num(Math.abs(bal))}<span>تومان</span></div>
@@ -607,17 +681,18 @@ function planForm(id){const old=state.plans.find(x=>x.id===id);
       if(!mutate(s=>upsert(s.plans,{id:id||uid(),kind:v.kind,title:v.title,amount:v.amount,repeat:v.repeat,date:v.date,done:old?{...old.done}:{}})))return notSaved},
     onDelete:old&&(()=>{drop('plans',id)})})}
 function planDone(id,key){const p=state.plans.find(x=>x.id===id);if(!p)return;
-  openForm({title:p.title,label:'انجام شد',values:{amount:p.amount,acc:state.accounts[0].id,date:today()},
+  openForm({title:p.title,label:'انجام شد',values:{amount:p.amount,acc:mainAcc(),date:today()},
     fields:()=>[{t:'amount',k:'amount',label:'مبلغ (تومان)'},{t:'select',k:'acc',label:p.kind==='in'?'به کدام حساب آمد؟':'از کدام حساب دادی؟',opts:[...accOpts(),['','در حساب‌ها ثبت نشود']]},{t:'date',label:'تاریخ'}],
     onSave:v=>{if(!v.amount)return'مبلغ را وارد کن.';const tx=v.acc?uid():'';
-      if(!mutate(s=>{const x=s.plans.find(y=>y.id===id);x.done[key]=tx;
-        if(tx)s.tx.push({id:tx,type:p.kind,amount:v.amount,cat:p.kind==='in'?(p.title.includes('حقوق')?'حقوق':'متفرقه'):'متفرقه',note:p.title,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved;toast('ثبت شد.')}})}
+      if(!undoable('ثبت شد.',s=>{const x=s.plans.find(y=>y.id===id);x.done[key]=tx;
+        if(tx)s.tx.push({id:tx,type:p.kind,amount:v.amount,cat:p.kind==='in'?(p.title.includes('حقوق')?'حقوق':'متفرقه'):'متفرقه',note:p.title,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved}})}
 const views={
 ahead:aheadView,
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
   const earned=sum(state.tx.filter(x=>x.type==='in').map(x=>x.amount)),spin=lastIn!==null&&earned>lastIn;if(ready)lastIn=earned;
   return loanAlerts()+`<button class="ghost ai-btn" data-act="tab" data-v="ai">${DABIR}${isSerious()?'دستیار هوشمند: از حساب‌هایت بپرس':'دبیر خزانه در خدمت است، بپرسید'}</button><section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
   <div class="stats"><div><small>دارایی‌ها</small><b>${num(t.assets)}</b></div><div><small>ارزش خالص</small><b>${num(t.net)}</b></div><div><small>طلب‌ها</small><b>${num(t.owed)}</b></div><div><small>بدهی‌ها</small><b>${num(t.owe)}</b></div></div>${loanHero()}</section>
+  ${allowanceCard()}
   <section class="card"><div class="head"><h2><label for="quick" style="color:var(--ink);font-size:15px">ثبت سریع</label></h2></div>
   <div class="quick"><input type="text" id="quick" autocomplete="off" enterkeyhint="done" placeholder="دیروز ۲ میلیون خرید لباس" value="${esc(draft)}"></div><div id="preview" aria-live="polite"></div>
   <div class="chips">${state.presets.map(p=>`<button data-act="preset" data-id="${esc(p.id)}">${esc(p.title)} · ${num(p.amount)}</button>`).join('')}</div></section>
@@ -627,14 +702,14 @@ home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(
 tx(){return`<input type="search" id="search" placeholder="جستجو در شرح، دسته یا مبلغ" aria-label="جستجو" value="${esc(query)}">
   <div class="seg">${[['all','همه'],['out','هزینه'],['in','درآمد']].map(([v,l])=>`<button data-act="filter" data-v="${v}" aria-pressed="${filter===v}">${l}</button>`).join('')}</div><div id="list">${txList()}</div>`},
 assets(){const b=balances();
-  return marketCards()+`<section class="card"><div class="head"><h2>حساب‌ها</h2><button class="link" data-act="account">+ حساب</button></div>${state.accounts.map(a=>`<button class="row" data-act="account" data-id="${esc(a.id)}"><span class="tile">${esc(a.name.charAt(0))}</span><span class="grow"><b>${esc(a.name)}</b></span><span class="amt">${num(b[a.id])}</span></button>`).join('')}</section>
+  return marketCards()+`<section class="card"><div class="head"><h2>حساب‌ها</h2><button class="link" data-act="account">+ حساب</button></div>${state.accounts.map(a=>`<button class="row" data-act="account" data-id="${esc(a.id)}"><span class="tile">${esc(a.name.charAt(0))}</span><span class="grow"><b>${esc(a.name)}</b>${a.save?'<span class="muted">پس‌انداز</span>':''}</span><span class="amt">${num(b[a.id])}</span></button>`).join('')}</section>
   <section class="card"><div class="head"><h2>طلب و بدهی</h2><button class="link" data-act="debt">+ مورد تازه</button></div>${state.debts.map(d=>`<div class="row ${d.done?'done':''}"><button class="grow" style="text-align:start" data-act="debt" data-id="${esc(d.id)}"><b>${esc(d.who)}</b><span class="muted">${d.kind==='owed'?'به من بدهکار است':'من بدهکارم'} · ${dayLabel(d.date)}${d.done?' · تسویه شد':''}</span></button><span class="amt ${d.kind==='owed'?'in':'out'}">${num(d.amount)}</span>${d.done?'':`<button class="ghost" data-act="settle" data-id="${esc(d.id)}">تسویه</button>`}</div>`).join('')||'<p class="muted">طلب یا بدهی ثبت نشده.</p>'}</section>
   <section class="card"><div class="head"><h2>دارایی‌های دیگر</h2><button class="link" data-act="asset">+ دارایی</button></div>${state.assets.map(a=>`<button class="row" data-act="asset" data-id="${esc(a.id)}"><span class="tile">${esc(a.name.charAt(0))}</span><span class="grow"><b>${esc(a.name)}</b><span class="muted">${a.qty.toLocaleString('fa-IR')} × ${num(a.price)}</span></span><span class="amt">${num(a.qty*a.price)}</span></button>`).join('')||'<p class="muted">ملک، خودرو، سهام یا هر دارایی دیگر را با قیمت خودت اضافه کن.</p>'}</section>`},
 report(){const now=jal(today());if(!rm)rm={y:now.y,m:now.m};const{y,m}=rm,d=monthData(y,m),cats=Object.entries(d.cats).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...d.days),cur=y===now.y&&m===now.m;
   const six=[...Array(6)].map((_,i)=>{let mm=m-5+i,yy=y;if(mm<1){mm+=12;yy--}return{mm,...monthData(yy,mm)}}),top=Math.max(1,...six.flatMap(x=>[x.in,x.out]));
   return`<div class="head"><button class="ghost" data-act="month" data-v="-1">ماه قبل</button><h2>${MONTHS[m-1]} ${plain(y)}</h2><button class="ghost" data-act="month" data-v="1">ماه بعد</button></div>
   <section class="card">${trio(d)}${cur&&d.out?`<p class="muted" style="margin-top:8px">برآورد هزینه تا آخر ماه با همین روند: <b>${num(d.fixed+(d.out-d.fixed)/now.d*d.days.length)}</b> تومان (اجاره و قسط یک بار حساب شده)</p>`:''}</section>
-  <section class="card"><h2>هزینه بر اساس دسته</h2>${cats.map(([c,v])=>`<div style="margin-top:8px"><div class="head" style="margin:0"><span>${esc(c)}</span><span class="muted">${num(v)} · ${num(v/d.out*100)}٪</span></div><div class="bar" style="margin:2px 0"><i style="width:${v/d.out*100}%"></i></div></div>`).join('')||'<p class="muted">در این ماه هزینه‌ای ثبت نشده.</p>'}</section>
+  <section class="card"><h2>هزینه بر اساس دسته</h2>${cats.map(([c,v])=>`<div style="margin-top:8px"><div class="head" style="margin:0"><span>${esc(c)}</span><span class="muted">${num(v)} · ${num(d.out?v/d.out*100:0)}٪</span></div><div class="bar" style="margin:2px 0"><i style="width:${d.out?v/d.out*100:0}%"></i></div></div>`).join('')||'<p class="muted">در این ماه هزینه‌ای ثبت نشده.</p>'}</section>
   <section class="card"><h2>هزینهٔ روزانه</h2><p class="muted">بیشترین روز: ${num(d.out?max:0)}</p><div class="days" role="img" aria-label="نمودار هزینهٔ روزانه">${d.days.map((v,i)=>`<i style="height:${v/max*100}%" title="${plain(i+1)}: ${num(v)}"></i>`).join('')}</div></section>
   <section class="card"><h2>شش ماه اخیر</h2><p class="muted"><span class="in">■ درآمد</span> · <span class="out">■ هزینه</span></p><div class="six">${six.map(x=>`<div><div class="pair"><i style="height:${x.in/top*100}%;background:var(--in)" title="${num(x.in)}"></i><i style="height:${x.out/top*100}%;background:var(--out)" title="${num(x.out)}"></i></div>${MONTHS[x.mm-1]}</div>`).join('')}</div></section>`},
 loans(){const list=state.loans.map(l=>({l,i:loanInfo(l)})),monthly=sum(list.filter(a=>a.i.next).map(a=>a.l.amount)),j=jal(today()),inc=monthData(j.y,j.m).in;
@@ -651,28 +726,30 @@ loan(){const l=state.loans.find(x=>x.id===loanId);if(!l)return views.loans();con
 ai:()=>aiView(),
 seals(){const a=seals();return`<section class="card"><h2>لقب تو: ${title()}</h2><p class="muted">${num(a.filter(x=>x[2]).length)} از ${num(a.length)} مُهر گرفته‌ای.</p></section>
   ${a.map(([n,h,ok])=>`<div class="card seal ${ok?'won':''}"><i></i><span><b>${n}</b><br><span class="muted">${ok?'گرفته‌ای':h}</span></span></div>`).join('')}`},
-settings(){return`${lockCard()}${notifCard()}<section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
+settings(){return`${badCopy()?'<section class="card"><h2>دفتر خوانده‌نشده</h2><p class="muted">نسخه‌ای از دفتر قدیمی که باز نشد، نگه داشته شده. متنش را کپی کن و نگه دار.</p><button class="ghost" data-act="badCopy" style="margin-top:8px">کپی متن</button></section>':''}${lockCard()}${notifCard()}<section class="card"><h2>لحن اپ</h2><p class="muted">حالت جدی، پیک شاهی و دبیر خزانه را ساده و رسمی می‌کند.</p><button class="ghost" data-act="serious" aria-pressed="${isSerious()}" style="margin-top:8px">حالت جدی: ${isSerious()?'روشن':'خاموش'}</button></section><section class="card"><div class="head"><h2>دکمه‌های آماده</h2><button class="link" data-act="editPreset">+ مورد تازه</button></div>${state.presets.map(p=>`<button class="row" data-act="editPreset" data-id="${esc(p.id)}"><span class="grow"><b>${esc(p.title)}</b><span class="muted">${esc(p.cat)}</span></span><span class="amt">${num(p.amount)}</span></button>`).join('')}</section>
   <section class="card"><h2>پشتیبان‌گیری</h2><p class="muted">پشتیبان با رمزی که خودت می‌گذاری قفل می‌شود. اگر رمز پشتیبان را فراموش کنی، آن فایل دیگر باز نمی‌شود. کلید دستیار داخلش نیست.</p><div class="actions" style="margin:8px 0"><button class="primary" data-act="export">فایل رمزدار</button><button class="ghost" data-act="copy">کپی متن رمزدار</button></div>
   <label>بازگردانی از فایل<input type="file" id="file" accept=".json,application/json"></label><label style="margin-top:8px">یا متن پشتیبان را اینجا بچسبان<textarea id="paste" rows="3" dir="ltr"></textarea></label><button class="ghost" data-act="paste" style="margin-top:8px">بازگردانی (داده‌های فعلی جایگزین می‌شود)</button></section>
   <section class="card"><p class="muted" style="margin-bottom:8px">${remote?'داده‌ها در حساب خصوصی خودت ذخیره می‌شوند.':'داده‌ها فقط در همین مرورگر ذخیره می‌شوند و با پاک‌کردن حافظهٔ مرورگر از بین می‌روند.'}</p><button class="danger" data-act="wipe">پاک کردن همهٔ داده‌ها</button></section>`}
 };
-function txList(){const q=toEn(query).trim();
-  const list=sorted().filter(t=>(filter==='all'||t.type===filter)&&(!q||toEn(t.note+' '+t.cat).includes(q)||String(t.amount).includes(q.replace(/[٬,]/g,''))));
+const norm=t=>toEn(t).replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+function txList(){const q=norm(query).trim();
+  const list=sorted().filter(t=>(filter==='all'||t.type===filter)&&(!q||norm(t.note+' '+t.cat).includes(q)||String(t.amount).includes(q.replace(/[٬,]/g,''))));
   const days={};list.forEach(t=>(days[t.date]||(days[t.date]=[])).push(t));
   return Object.entries(days).map(([d,a])=>`<section class="card" style="margin-bottom:10px"><h2>${dayLabel(d)}</h2>${a.map(txRow).join('')}</section>`).join('')||'<p class="muted">تراکنشی پیدا نشد.</p>'}
+let shownDay='';
 function render(){
-  const focus=document.activeElement?.id;
+  const el=document.activeElement,focus=el&&$('#app').contains(el)?el.id:'',caret=focus&&typeof el.selectionStart==='number'?[el.selectionStart,el.selectionEnd]:null;
+  shownDay=today();
   $('#app').innerHTML=`<header class="top"><h1>${tab==='settings'?'تنظیمات':tab.startsWith('loan')?'وام‌هام':tab==='ai'?(isSerious()?'دستیار':'دبیر خزانه'):tab==='seals'?'گنجینهٔ مُهرها':tab==='assets'?'بازار و دارایی':tab==='ahead'?'پیش رو':'دفتر دخل‌وخرج'}</h1><button class="ghost" data-act="tab" data-v="${tab==='settings'?'home':'settings'}">${tab==='settings'?'بازگشت':'تنظیمات'}</button></header>
   ${notice?`<p class="note">${esc(notice)}</p>`:''}${!ready?'<p class="muted">در حال بارگذاری…</p>':''}
   ${demo&&ready?'<div class="note">این اعداد <b>نمونه‌اند</b>. با اولین ثبت خودت پاک می‌شوند. <button class="link" data-act="fresh">شروع با دفتر خالی</button></div>':''}`+views[tab]();
   document.querySelectorAll('nav [data-act=tab]').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(tab==='home'){preview();if(focus==='quick')$('#quick').focus()}
-  if(focus==='ask')$('#ask')?.focus();
-  if(focus==='coinq')$('#coinq')?.focus();
+  if(tab==='home')preview();
+  if(['quick','ask','coinq','search'].includes(focus)){const next=$('#'+focus);if(next){next.focus();if(caret)next.setSelectionRange(...caret)}}
 }
 function preview(){const box=$('#preview');if(!box)return;const p=parseQuick(draft);
   box.innerHTML=!draft.trim()?'':!p?'<p class="muted">مبلغ را هم بنویس، مثلاً «۱۵۰ هزار قهوه».</p>':
-  `<div class="preview"><span><b class="${p.type}">${p.type==='in'?'درآمد':'هزینه'} ${num(p.amount)}</b> تومان<br><span class="muted">${esc(p.cat)} · ${dayLabel(p.date)} · ${esc(state.accounts[0].name)}</span></span><span class="actions"><button class="ghost" data-act="quickEdit">ویرایش</button><button class="primary" data-act="quickSave">ثبت</button></span></div>`}
+  `<div class="preview"><span><b class="${p.type}">${p.type==='in'?'درآمد':'هزینه'} ${num(p.amount)}</b> تومان<br><span class="muted">${esc(p.cat)} · ${dayLabel(p.date)} · ${esc(accName(mainAcc()))}</span></span><span class="actions"><button class="ghost" data-act="quickEdit">ویرایش</button><button class="primary" data-act="quickSave">ثبت</button></span></div>`}
 function toast(msg,label,fn){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`;if(label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4500)}
 
 /* فرم‌ها */
@@ -682,15 +759,16 @@ function openForm({title,values,fields,onSave,onDelete,label='ثبت'}){
   const opt=(list,sel)=>list.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(sel)?'selected':''}>${esc(b)}</option>`).join('');
   function field(f){
     if(f.t==='seg')return`<div class="seg">${f.opts.map(([a,b])=>`<button type="button" data-seg="${f.k}" data-v="${a}" aria-pressed="${v[f.k]===a}">${b}</button>`).join('')}</div>`;
-    if(f.t==='amount')return`<label>${f.label}<input type="text" inputmode="numeric" data-k="${f.k}" data-t="amount" autocomplete="off" value="${v[f.k]?num(v[f.k]):''}"><span data-words>${words(v[f.k]||0)}</span></label>`;
-    if(f.t==='select')return`<label>${f.label}<select data-k="${f.k}">${opt(f.opts,v[f.k])}</select></label>`;
-    if(f.t==='date'){const j=jal(v.date),ny=jal(today()).y,ys=[...new Set([j.y,ny+1,ny,ny-1,ny-2,ny-3,ny-4,ny-5,ny-6,ny-7,ny-8])].sort((a,b)=>b-a);
-      return`<div><label>${f.label||'تاریخ'}</label><div class="date"><select id="jd" aria-label="روز">${opt([...Array(31)].map((_,i)=>[i+1,plain(i+1)]),j.d)}</select><select id="jm" aria-label="ماه">${opt(MONTHS.map((n,i)=>[i+1,n]),j.m)}</select><select id="jy" aria-label="سال">${opt(ys.map(y=>[y,plain(y)]),j.y)}</select></div></div>`}
-    if(f.t==='pass')return`<label>${f.label}<input type="password" data-k="${f.k}" data-t="pass" autocomplete="off" dir="ltr" ${f.pin?'inputmode="numeric" maxlength="6"':'maxlength="100"'} value="${esc(v[f.k])}"></label>`;
-    return`<label>${f.label}<input type="text" data-k="${f.k}" data-t="${f.t}" ${f.t==='num'?'inputmode="decimal"':''} maxlength="100" value="${esc(v[f.k])}"></label>`;
+    if(f.t==='amount')return`<label>${esc(f.label)}<input type="text" inputmode="numeric" data-k="${f.k}" data-t="amount" autocomplete="off" value="${v[f.k]?num(v[f.k]):''}"><span data-words>${words(v[f.k]||0)}</span></label>`;
+    if(f.t==='select')return`<label>${esc(f.label)}<select data-k="${f.k}">${opt(f.opts,v[f.k])}</select></label>`;
+    if(f.t==='date'){const j=jal(v.date),ny=jal(today()).y,ys=[...new Set([j.y,...Array.from({length:24},(_,i)=>ny+3-i)])].sort((a,b)=>b-a);
+      return`<div><label>${esc(f.label||'تاریخ')}</label><div class="date"><select id="jd" aria-label="روز">${opt([...Array(31)].map((_,i)=>[i+1,plain(i+1)]),j.d)}</select><select id="jm" aria-label="ماه">${opt(MONTHS.map((n,i)=>[i+1,n]),j.m)}</select><select id="jy" aria-label="سال">${opt(ys.map(y=>[y,plain(y)]),j.y)}</select></div></div>`}
+    if(f.t==='pass')return`<label>${esc(f.label)}<input type="password" data-k="${f.k}" data-t="pass" autocomplete="off" dir="ltr" ${f.pin?'inputmode="numeric" maxlength="6"':'maxlength="100"'} value="${esc(v[f.k])}"></label>`;
+    const shown=f.t==='num'&&typeof v[f.k]==='number'?v[f.k].toLocaleString('fa-IR',{useGrouping:false,maximumFractionDigits:12}):v[f.k];
+    return`<label>${esc(f.label)}<input type="text" data-k="${f.k}" data-t="${f.t}" ${f.t==='num'?'inputmode="decimal"':''} maxlength="100" value="${esc(shown)}"></label>`;
   }
   function read(){sheet.querySelectorAll('[data-k]').forEach(e=>{const t=e.dataset.t,x=e.value;
-      v[e.dataset.k]=t==='pass'?toEn(x):t==='amount'?+toEn(x).replace(/\D/g,''):t==='num'?parseFloat(toEn(x).replace(/[٫\/]/g,'.').replace(/[^\d.]/g,''))||0:x.trim()});
+      v[e.dataset.k]=t==='pass'?toEn(x):t==='amount'?+toEn(x).replace(/\D/g,''):t==='num'?parseNum(x):x.trim()});
     if($('#jd')){const d=jToIso(+$('#jy').value,+$('#jm').value,+$('#jd').value);if(!d)return'این روز در آن ماه وجود ندارد.';v.date=d}}
   function draw(){sheet.innerHTML=`<form novalidate><div class="head"><h2>${esc(title)}</h2><button type="button" class="link" data-close>بستن</button></div>${fields(v).map(field).join('')}<p class="err" role="alert"></p><div class="actions"><button class="primary">${label}</button>${onDelete?'<button type="button" class="danger" data-del>حذف</button>':''}</div></form>`}
   draw();$('#veil').hidden=false;
@@ -701,6 +779,8 @@ function openForm({title,values,fields,onSave,onDelete,label='ثبت'}){
     else if('del'in b.dataset){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='مطمئنی؟ دوباره بزن';return}const err=onDelete();if(err)sheet.querySelector('.err').textContent=err;else closeForm()}};
   sheet.onsubmit=e=>{e.preventDefault();const err=read()||onSave(v);if(err)sheet.querySelector('.err').textContent=err;else closeForm()};
 }
+/* «۲,۵» اعشار است و «۱,۰۰۰» هزارگان */
+const parseNum=x=>{let t=toEn(x).trim();if(/^(\d*[,،]\d{1,2}|0[,،]\d+)$/.test(t))t=t.replace(/[,،]/,'.');return parseFloat(t.replace(/[٫\/]/g,'.').replace(/[^\d.]/g,''))||0};
 const accOpts=()=>state.accounts.map(a=>[a.id,a.name]);
 const upsert=(arr,item)=>{const i=arr.findIndex(x=>x.id===item.id);if(i<0)arr.push(item);else arr[i]=item};
 const drop=(key,id)=>mutate(s=>s[key]=s[key].filter(x=>x.id!==id));
@@ -708,7 +788,7 @@ const notSaved='هنوز بارگذاری تمام نشده.';
 function txForm(init={},id){
   const set=String(init.type).startsWith('set');
   openForm({title:id?'ویرایش تراکنش':'تراکنش تازه',label:id?'ذخیره':'ثبت',
-    values:{type:'out',amount:0,cat:'',note:'',date:today(),acc:state.accounts[0].id,to:state.accounts[1]?.id||'',...init},
+    values:{type:'out',amount:0,cat:'',note:'',date:today(),acc:mainAcc(),to:state.accounts.find(a=>a.id!==mainAcc())?.id||'',...init},
     fields:v=>{if(!set&&v.type!=='xfer'&&!CATS[v.type].includes(v.cat))v.cat=v.type==='in'?'حقوق':'متفرقه';
       return[!set&&{t:'seg',k:'type',opts:[['out','هزینه'],['in','درآمد'],['xfer','انتقال']]},{t:'amount',k:'amount',label:'مبلغ (تومان)'},
       !set&&v.type!=='xfer'&&{t:'select',k:'cat',label:'دسته',opts:CATS[v.type].map(c=>[c,c])},
@@ -717,22 +797,28 @@ function txForm(init={},id){
     onSave:v=>{if(!v.amount)return'مبلغ را وارد کن.';if(v.type==='xfer'&&v.acc===v.to)return'دو حساب متفاوت انتخاب کن.';
       if(!mutate(s=>upsert(s.tx,{id:id||uid(),type:v.type,amount:v.amount,cat:v.type==='xfer'?'':v.cat,note:v.note,date:v.date,acc:v.acc,to:v.type==='xfer'?v.to:'',at:v.at||Date.now()})))return notSaved;
       toast(id?'تغییرها ذخیره شد.':'ثبت شد.')},
-    onDelete:id&&(()=>{drop('tx',id)})});
+    onDelete:id&&(()=>{let m='';undoable(()=>m||'حذف شد.',s=>{m=unlink(s,id)})})});
 }
 function debtForm(id){const old=state.debts.find(d=>d.id===id);
   openForm({title:old?'ویرایش طلب یا بدهی':'طلب یا بدهی تازه',values:old||{kind:'owed',who:'',amount:0,note:'',date:today(),acc:''},
     fields:v=>[{t:'seg',k:'kind',opts:[['owed','طلب دارم'],['owe','بدهکارم']]},{t:'text',k:'who',label:'طرف حساب'},{t:'amount',k:'amount',label:'مبلغ (تومان)'},
       !old&&{t:'select',k:'acc',label:v.kind==='owed'?'پول از کدام حساب رفت؟':'پول به کدام حساب آمد؟',opts:[['','در حساب‌ها ثبت نشود'],...accOpts()]},{t:'date'},{t:'text',k:'note',label:'توضیح (دلخواه)'}].filter(Boolean),
     onSave:v=>{if(!v.who)return'نام طرف حساب را بنویس.';if(!v.amount)return'مبلغ را وارد کن.';
-      if(!mutate(s=>{upsert(s.debts,{id:id||uid(),kind:v.kind,who:v.who,amount:v.amount,note:v.note,date:v.date,done:old?.done||false});
-        if(!old&&v.acc)s.tx.push({id:uid(),type:v.kind==='owed'?'setout':'setin',amount:v.amount,cat:'',note:(v.kind==='owed'?'قرض به ':'قرض از ')+v.who,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved},
-    onDelete:old&&(()=>{drop('debts',id)})});
+      if(!mutate(s=>{const o=s.debts.find(d=>d.id===id),owed=v.kind==='owed',made=o&&debtMove(s,o,false),paid=o?.done&&debtMove(s,o,true),note=(owed?'قرض به ':'قرض از ')+v.who;
+        const d={id:id||uid(),kind:v.kind,who:v.who,amount:v.amount,note:v.note,date:v.date,done:o?.done||false,tx:made?.id||'',stx:paid?.id||''};
+        /* گردشِ پولِ همین مورد هم با ویرایش عوض می‌شود تا موجودی درست بماند */
+        if(made)Object.assign(made,{type:owed?'setout':'setin',amount:v.amount,date:v.date,note});
+        if(paid)Object.assign(paid,{type:owed?'setin':'setout',amount:v.amount,note:'تسویه با '+v.who});
+        if(!o&&v.acc){d.tx=uid();s.tx.push({id:d.tx,type:owed?'setout':'setin',amount:v.amount,cat:'',note,date:v.date,acc:v.acc,to:'',at:Date.now()})}
+        upsert(s.debts,d)}))return notSaved},
+    onDelete:old&&(()=>{let moved=false;undoable(()=>moved?'حذف شد و پولش به حساب برگشت.':'حذف شد.',s=>{const o=s.debts.find(d=>d.id===id),made=!o.done&&debtMove(s,o,false);
+      if(made){moved=true;s.tx=s.tx.filter(t=>t.id!==made.id)}s.debts=s.debts.filter(d=>d.id!==id)})})});
 }
 function settleForm(id){const d=state.debts.find(x=>x.id===id);
-  openForm({title:'تسویه با '+d.who,label:'تسویه شد',values:{acc:state.accounts[0].id},
+  openForm({title:'تسویه با '+d.who,label:'تسویه شد',values:{acc:mainAcc()},
     fields:()=>[{t:'select',k:'acc',label:d.kind==='owed'?'پول به کدام حساب آمد؟':'از کدام حساب دادی؟',opts:[...accOpts(),['','در حساب‌ها ثبت نشود']]}],
-    onSave:v=>{if(!mutate(s=>{s.debts.find(x=>x.id===id).done=true;
-      if(v.acc)s.tx.push({id:uid(),type:d.kind==='owed'?'setin':'setout',amount:d.amount,cat:'',note:'تسویه با '+d.who,date:today(),acc:v.acc,to:'',at:Date.now()})}))return notSaved}});
+    onSave:v=>{const tx=v.acc?uid():'';if(!undoable('تسویه شد.',s=>{const x=s.debts.find(x=>x.id===id);x.done=true;x.stx=tx;
+      if(tx)s.tx.push({id:tx,type:d.kind==='owed'?'setin':'setout',amount:d.amount,cat:'',note:'تسویه با '+d.who,date:today(),acc:v.acc,to:'',at:Date.now()})}))return notSaved}});
 }
 function loanForm(id){const old=state.loans.find(l=>l.id===id);
   openForm({title:old?'ویرایش وام':'وام تازه',values:old||{name:'',principal:0,amount:0,count:12,rate:0,date:today(),prepaid:0},
@@ -749,13 +835,13 @@ function loanForm(id){const old=state.loans.find(l=>l.id===id);
 }
 function payForm(n){const l=state.loans.find(x=>x.id===loanId);
   if(String(n)in l.paid){const tx=l.paid[n];mutate(s=>{delete s.loans.find(x=>x.id===l.id).paid[n];if(tx)s.tx=s.tx.filter(t=>t.id!==tx)});return toast('پرداخت قسط برگردانده شد.')}
-  openForm({title:`قسط ${num(n)} · ${l.name}`,label:'پرداخت شد',values:{acc:state.accounts[0].id,date:today()},
+  openForm({title:`قسط ${num(n)} · ${l.name}`,label:'پرداخت شد',values:{acc:mainAcc(),date:today()},
     fields:()=>[{t:'select',k:'acc',label:'از کدام حساب دادی؟',opts:[...accOpts(),['','در حساب‌ها ثبت نشود']]},{t:'date',label:'تاریخ پرداخت'}],
     onSave:v=>{const tx=v.acc?uid():'';if(!mutate(s=>{s.loans.find(x=>x.id===l.id).paid[n]=tx;
       if(tx)s.tx.push({id:tx,type:'out',amount:l.amount,cat:'قسط وام',note:`قسط ${num(n)} ${l.name}`,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved;toast('قسط ثبت شد.');if(loanInfo(state.loans.find(x=>x.id===l.id)).paid===l.count)celebrate(l.name)}});
 }
 function itemForm(key,id,title,values,fields,check,onDelete){const old=state[key].find(x=>x.id===id);
-  openForm({title,values:old||values,fields:()=>fields,
+  openForm({title,values:{...values,...old},fields:()=>fields,
     onSave:v=>{const err=check(v);if(err)return err;const item={id:id||uid()};fields.forEach(f=>item[f.k]=v[f.k]);if(!mutate(s=>upsert(s[key],item)))return notSaved},
     onDelete:old&&(onDelete||(()=>{drop(key,id)}))});
 }
@@ -771,7 +857,7 @@ const actions={
   editTx:b=>{if(demo)return toast('این‌ها نمونه‌اند و ویرایش نمی‌شوند.');const t=state.tx.find(x=>x.id===b.dataset.id);txForm({...t},t.id)},
   debt:b=>{if(demo&&b.dataset.id)return toast('این‌ها نمونه‌اند و ویرایش نمی‌شوند.');debtForm(b.dataset.id)},
   settle:b=>{if(demo)return toast('این‌ها نمونه‌اند.');settleForm(b.dataset.id)},
-  account:b=>{const id=b.dataset.id;itemForm('accounts',id,id?'ویرایش حساب':'حساب تازه',{name:'',opening:0},[{t:'text',k:'name',label:'نام حساب (مثلاً بانک یا نقد)'},{t:'amount',k:'opening',label:'موجودی اولیه (تومان)'}],v=>!v.name&&'نام حساب را بنویس.',
+  account:b=>{const id=b.dataset.id;itemForm('accounts',id,id?'ویرایش حساب':'حساب تازه',{name:'',opening:0,save:''},[{t:'text',k:'name',label:'نام حساب (مثلاً بانک یا نقد)'},{t:'amount',k:'opening',label:'موجودی اولیه (تومان)'},{t:'seg',k:'save',opts:[['','پول خرجی'],['1','پس‌انداز']]}],v=>!v.name&&'نام حساب را بنویس.',
     ()=>{if(state.accounts.length<2)return'دست‌کم یک حساب لازم است.';if(state.tx.some(t=>t.acc===id||t.to===id))return'این حساب تراکنش دارد و حذف نمی‌شود.';drop('accounts',id)})},
   asset:b=>{if(demo&&b.dataset.id)return toast('این‌ها نمونه‌اند و ویرایش نمی‌شوند.');itemForm('assets',b.dataset.id,'دارایی',{name:'',qty:1,price:0},[{t:'text',k:'name',label:'نام (مثلاً طلا، دلار)'},{t:'num',k:'qty',label:'مقدار'},{t:'amount',k:'price',label:'قیمت هر واحد (تومان)'}],v=>(!v.name||!v.qty||!v.price)&&'نام، مقدار و قیمت را کامل کن.')},
   editPreset:b=>itemForm('presets',b.dataset.id,'دکمهٔ آماده',{title:'',amount:0,cat:'متفرقه'},[{t:'text',k:'title',label:'عنوان'},{t:'amount',k:'amount',label:'مبلغ (تومان)'},{t:'select',k:'cat',label:'دسته',opts:CATS.out.map(c=>[c,c])}],v=>(!v.title||!v.amount)&&'عنوان و مبلغ را وارد کن.'),
@@ -796,7 +882,7 @@ const actions={
   quickEdit:()=>{const p=parseQuick(draft);if(p)txForm(p)},
   quickSave:()=>{const p=parseQuick(draft);if(!p)return;const id=uid();
     if(!ready)return toast(notSaved);const text=draft;draft='';
-    mutate(s=>s.tx.push({id,...p,acc:s.accounts[0].id,to:'',at:Date.now()}));
+    const acc=mainAcc();mutate(s=>s.tx.push({id,...p,acc,to:'',at:Date.now()}));
     toast('ثبت شد.','برگرداندن',()=>{draft=text;drop('tx',id)})},
   fresh:()=>mutate(()=>{}),
   export:()=>askNewPass(async pw=>{const data=await seal(JSON.stringify(state),pw),name=`daftar-${today()}.json`;
@@ -806,12 +892,14 @@ const actions={
     else toast('دانلود اینجا ممکن نیست؛ «کپی متن» را بزن.')}),
   copy:()=>askNewPass(async pw=>{const data=await seal(JSON.stringify(state),pw);try{await navigator.clipboard.writeText(data);toast('کپی شد.')}catch{$('#paste').value=data;$('#paste').select();toast('متن را از کادر پایین کپی کن.')}}),
   paste:()=>restore($('#paste').value),
-  wipe:b=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='همه‌چیز پاک شود؟ دوباره بزن';return}if(mutate(s=>Object.assign(s,blank())))toast('همهٔ داده‌ها پاک شد.')}
+  wipe:b=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='همه‌چیز پاک شود؟ دوباره بزن';return}try{localStorage.removeItem(BAD)}catch{}chat=[];notice='';if(mutate(s=>Object.assign(s,blank())))toast('همهٔ داده‌ها پاک شد.')},
+  badCopy:async()=>{try{await navigator.clipboard.writeText(badCopy());toast('کپی شد.')}catch{toast('کپی نشد.')}}
 };
 function restore(text){let o;try{o=JSON.parse(text)}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
-  if(o?.app==='daftar'&&o.enc)return openForm({title:'رمز پشتیبان',label:'بازگردانی',values:{p:''},fields:()=>[{t:'pass',k:'p',label:'رمز این پشتیبان'}],
+  if(o?.app==='daftar'&&o.enc)return openForm({title:'رمز پشتیبان',label:'بازگردانی و جایگزینی',values:{p:''},fields:()=>[{t:'pass',k:'p',label:'رمز این پشتیبان'}],
     onSave:v=>{if(!v.p)return'رمز را بنویس.';unseal(o,v.p).then(t=>apply(JSON.parse(t)),()=>toast('رمز درست نیست یا فایل خراب است.'))}});
-  apply(o)}
+  try{clean(o)}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
+  openForm({title:'داده‌های فعلی جایگزین شوند؟',label:'بله، برگردان',values:{},fields:()=>[],onSave:()=>{apply(o)}})}
 function apply(o){let s;try{s=clean(o)}catch{return toast('این متن، فایل پشتیبان این برنامه نیست.')}
   if(mutate(x=>Object.assign(x,s)))toast('پشتیبان بازگردانده شد.')}
 
@@ -868,12 +956,20 @@ function lock(){const c=lockCfg();if(!c||!lockable()||$('#lock'))return;
   el.querySelector('[data-forgot]').onclick=async e=>{const b=e.target;
     if(!b.dataset.sure){b.dataset.sure=1;err.textContent='راه دور زدن قفل وجود ندارد. می‌توانی همه‌چیز را پاک کنی و بعد از فایل پشتیبان برگردانی.';b.textContent='پاک کردن همهٔ داده‌های این گوشی';return}
     if(b.dataset.sure==='1'){b.dataset.sure=2;b.textContent='مطمئنی؟ برگشت ندارد';return}
-    [LS,LOCK,AIKEY,ORV].forEach(k=>localStorage.removeItem(k));
+    [LS,BAD,LOCK,AIKEY,ORV].forEach(k=>localStorage.removeItem(k));
     if(native())try{const N=plug('LocalNotifications'),p=await N.getPending();if(p.notifications.length)await N.cancel({notifications:p.notifications.map(n=>({id:n.id}))})}catch{}
     location.reload()};
   if(c.bio&&native())bio()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}
-  if(hiddenAt&&Date.now()-hiddenAt>30000)lock();hiddenAt=0;if(ready)syncNotifs()});
+  if(hiddenAt&&Date.now()-hiddenAt>30000)lock();hiddenAt=0;if(ready){syncNotifs();if(shownDay!==today())render()}});
+/* دکمهٔ برگشت: اول فرم بسته می‌شود، بعد صفحهٔ قبل، و در خانه اپ کنار می‌رود */
+function goBack(){const App=plug('App');
+  if($('#lock'))return App.minimizeApp();
+  const party=$('.party');if(party)return party.remove();
+  if(!$('#veil').hidden)return closeForm();
+  if(tab==='home')return App.minimizeApp();
+  tab=tab==='loan'?'loans':'home';render();scrollTo(0,0)}
+if(native())window.Capacitor.Plugins.App?.addListener('backButton',goBack);
 document.addEventListener('change',e=>{if(e.target.id==='dailyTime'&&e.target.value)setNotif({time:e.target.value})});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)actions[b.dataset.act](b)});
