@@ -55,7 +55,7 @@ jobs:
           T=node_modules/three
           mkdir -p www/lib/jsm
           cp $T/build/three.module.js www/lib/
-          cp -r $T/examples/jsm/controls $T/examples/jsm/postprocessing $T/examples/jsm/shaders www/lib/jsm/
+          cp -r $T/examples/jsm/controls $T/examples/jsm/postprocessing $T/examples/jsm/shaders $T/examples/jsm/loaders $T/examples/jsm/utils www/lib/jsm/
           test -f www/lib/jsm/postprocessing/UnrealBloomPass.js
       - name: Show version in the app
         run: |
