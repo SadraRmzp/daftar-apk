@@ -298,11 +298,9 @@ function addPersianCourtyard(p,x,z,w,d,y){
   floor.receiveShadow=true;
   // Instancing keeps hundreds of paving stones to a single draw call on mobile.
   const geo=new THREE.BoxGeometry(1.98,.025,1.98),mat=M(0xdbc69e,{roughness:.95});
-  const nx=Math.floor((w-2.2)/2.2),nz=Math.floor((d-2.2)/2.2),stones=new THREE.InstancedMesh(geo,mat,nx*nz);
-  const dummy=new THREE.Object3D();let index=0;
-  for(let a=-w/2+1.1;a<w/2-1.1;a+=2.2)for(let b=-d/2+1.1;b<d/2-1.1;b+=2.2){
-    dummy.position.set(x+a,y+.095,z+b);dummy.updateMatrix();stones.setMatrixAt(index++,dummy.matrix);
-  }
+  const xs=[],zs=[];for(let a=-w/2+1.1;a<w/2-1.1;a+=2.2)xs.push(a);for(let b=-d/2+1.1;b<d/2-1.1;b+=2.2)zs.push(b);
+  const stones=new THREE.InstancedMesh(geo,mat,xs.length*zs.length),dummy=new THREE.Object3D();let index=0;
+  for(const a of xs)for(const b of zs){dummy.position.set(x+a,y+.095,z+b);dummy.updateMatrix();stones.setMatrixAt(index++,dummy.matrix)}
   stones.instanceMatrix.needsUpdate=true;stones.castShadow=false;stones.receiveShadow=true;p.add(stones);
 }
 function addCityArchitecture(){
