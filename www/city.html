@@ -260,9 +260,22 @@ stage([20,33],g=>{const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<6;
 /* ۷ دیوار و دروازه */
 const WZ=40;
 function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
-function tower(x,z,p){sbox(5,8,5,x,4,z,p);box(5.6,.5,5.6,gold,x,8.2,z,p);box(5.25,.16,5.25,teal,x,7.88,z,p);for(const side of[-1,1]){box(.24,5.6,.18,gold,x+side*2.38,4,z+2.56,p);box(5.1,.18,.18,gold,x,6.6,z+2.56,p)}
-  const slit=box(.46,1.7,.12,M(0x211c36,{emissive:0xffb34d,emissiveIntensity:.08}),x,4.4,z+2.56,p);slit.userData.lamp=1;lamps.push(slit);
-  cone(3.6,3,M(0x1f7a80,{roughness:.5}),x,9.9,z,p,4).rotation.y=Math.PI/4;const fin=cone(.24,.8,gold,x,11.8,z,p,8);fin.userData.spin=1;flag(x,11,z,p,0x9c2f3d)}
+function tower(x,z,p){
+  // A continuous Achaemenid-style square tower: no detached conical/minaret cap.
+  sbox(5.4,9.2,5.4,x,4.6,z,p);
+  box(6.0,.38,6.0,trim,x,9.28,z,p);
+  box(5.75,.16,5.75,gold,x,9.54,z,p);
+  box(5.35,.24,5.35,light,x,9.73,z,p);
+  for(const side of[-1,1]){
+    box(.24,5.8,.18,gold,x+side*2.58,4.4,z+2.76,p);
+    box(5.35,.18,.18,gold,x,6.9,z+2.76,p);
+  }
+  const slit=box(.46,1.7,.12,M(0x211c36,{emissive:0xffb34d,emissiveIntensity:.08}),x,4.4,z+2.76,p);
+  slit.userData.lamp=1;lamps.push(slit);
+  // Short standard is embedded into the flat parapet rather than floating above a spire.
+  cyl(.075,.09,2.1,gold,x,10.82,z,p,8);
+  flag(x,9.9,z,p,0x9c2f3d);
+}
 stage([0,WZ],g=>{wall(-46,WZ,-10,WZ,g);wall(10,WZ,46,WZ,g);wall(-46,WZ,-46,-50,g);wall(46,WZ,46,-50,g);wall(-46,-50,46,-50,g);for(const x of[-46,46])for(const z of[WZ,-50])tower(x,z,g);
   for(const s of[-1,1]){sbox(5,11,6,s*7,5.5,WZ,g);box(5.6,.6,6.6,gold,s*7,11.2,WZ,g);merlons(5.4,6.4,11.5,g,s*7,WZ);box(5.2,1.4,6.2,M(0xffffff,{map:tileTex(3,1)}),s*7,9.6,WZ,g);flag(s*7,11.5,WZ,g,0x1f7a80)}
   box(9,2,4,M(0xffffff,{map:tileTex(5,1)}),0,9.8,WZ,g);box(9.6,.5,4.6,gold,0,11,WZ,g);const sd=cyl(1.4,1.4,.3,M(0xffd777,{emissive:0xffa62b,emissiveIntensity:.5,metalness:.6,roughness:.3}),0,12.7,WZ,g,32);sd.rotation.x=Math.PI/2;
@@ -454,9 +467,10 @@ function addCityArchitecture(){
   addDome(citadel,0,22.1,0,4.5,M(0x176c83,{roughness:.28,metalness:.3}));
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=Math.cos(a)*10.4,z=Math.sin(a)*10.4;
-    cyl(.22,.34,2.8,gold,x,20.2,z,citadel,12);
-    cone(.7,1.8,teal,x,22.2,z,citadel,8);
-    ball(.13,gold,x,23.2,z,citadel,10);
+    // Low square corner piers physically meet the citadel platform; no hovering spires.
+    detailBox(citadel,1.15,2.1,1.15,trim,x,20.95,z);
+    detailBox(citadel,1.32,.22,1.32,gold,x,22.1,z);
+    detailBox(citadel,.88,.18,.88,light,x,22.3,z);
   }
   // جزئیات پشت‌بام و نور گرم پنجره‌ها
   for(const st of [stages[2],stages[9],stages[11]]){
