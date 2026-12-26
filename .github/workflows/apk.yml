@@ -110,10 +110,7 @@ jobs:
           echo "Signed APK size: $BYTES bytes"
           test "$BYTES" -ge 50000000 || { echo "APK is below the required 50 MB real-content floor"; exit 1; }
           test "$BYTES" -le 200000000 || { echo "APK exceeds the 200 MB maximum"; exit 1; }
-          COUNT=$(unzip -Z1 "$APK" | grep -Ec '^assets/public/assets/pbr/.*\\.jpg
-      - uses: actions/upload-artifact@v4
-        with: { name: 'daftar-v${{ github.run_number }}', path: 'daftar-v${{ github.run_number }}.apk' }
-)
+          COUNT=$(unzip -Z1 "$APK" | grep -c 'assets/public/assets/pbr/.*[.]jpg$')
           test "$COUNT" -eq 42 || { echo "Expected 42 packaged PBR maps, found $COUNT"; exit 1; }
           unzip -Z1 "$APK" | grep -q 'assets/public/assets/pbr/skin_normal.jpg'
           unzip -Z1 "$APK" | grep -q 'assets/public/assets/pbr/sandstone_albedo.jpg'
