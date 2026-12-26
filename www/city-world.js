@@ -20,6 +20,11 @@ export function createLivingWorld(scene, renderer) {
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
   const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
+  const make = (g, m, p, x=0, y=0, z=0) => {
+    const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; p.add(o); return o;
+  };
+  const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
+  const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
   // Ancient Persian royal citadel: stone platform, Apadana-like columns and winged-disk relief.
   const citadel = new THREE.Group(); citadel.name='Ancient Persian royal citadel'; citadel.position.set(108,0,58); root.add(citadel);
   box(citadel,42,2.2,32,sandstone,0,1.1,0);
@@ -46,11 +51,6 @@ export function createLivingWorld(scene, renderer) {
   }
   const citizens = [], lanterns = [], clouds = [];
   const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
-  const make = (g, m, p, x=0, y=0, z=0) => {
-    const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; p.add(o); return o;
-  };
-  const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
-  const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
   // Stepped stone roof inspired by ancient Iranian fire-temple and palace rooflines;
   // deliberately avoids later Islamic dome silhouettes.
   const dome = (p,x,z,rad,height,m) => {
