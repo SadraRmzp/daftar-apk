@@ -480,6 +480,25 @@ function addCityArchitecture(){
     }
     detailBox(face,1.7,.16,.22,gold,0,3.05,.92);
   }
+  // نگارخانهٔ تشریفاتی هخامنشی در دو سوی مسیر؛ نقش‌برجسته‌های کم‌حجم با متریال مشترک.
+  for(const side of [-1,1]) for(let i=0;i<3;i++){
+    const x=side*8.9,z=-14-i*7.2;
+    detailBox(gate,.22,2.55,2.0,stone,x,1.45,z);
+    detailBox(gate,.28,2.72,.12,gold,x,1.45,z-1.02);
+    detailBox(gate,.28,2.72,.12,gold,x,1.45,z+1.02);
+    detailBox(gate,.24,.14,2.12,gold,x,2.82,z);
+    detailBox(gate,.24,.14,2.12,gold,x,.08,z);
+    // پیکرهٔ برجستهٔ حامل هدیه، رو به محور مرکزی مسیر.
+    const reliefX=x-side*.16;
+    detailBox(gate,.12,.72,.42,light,reliefX,1.48,z);
+    ball(.22,gold,reliefX,2.02,z,gate,8);
+    detailBox(gate,.13,.62,.18,gold,reliefX,1.48,z-side*.34);
+    detailBox(gate,.13,.62,.18,gold,reliefX,1.48,z+side*.34);
+    detailBox(gate,.16,.12,.58,trim,reliefX,1.88,z+side*.42);
+    detailBox(gate,.14,.12,.82,gold,reliefX,2.28,z);
+  }
+  // سکوی کوتاه پیوسته، پایهٔ سنگی قاب‌های نقش‌برجسته را به مسیر متصل می‌کند.
+  for(const side of [-1,1]) detailBox(gate,.7,.22,23,trim,side*8.9,.12,-21.2);
   // صحن مرکزی و سنگ‌فرش با رگه‌های هندسی
   const court=stages[7].g;
   addPersianCourtyard(court,0,-4,43,31,4.12);
