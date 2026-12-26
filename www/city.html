@@ -263,9 +263,40 @@ stage([0,27],g=>{
 });
 /* ۵ باغ */
 const leaves=[];
-stage([-32,6],g=>{water(7,16,-32,6,g);water(7,16,32,6,g);for(let z=-20;z<=14;z+=5.5)for(const s of[-1,1]){cypress(s*26.5,z,rnd(6,9),g);if(z<-4)cypress(s*37.5,z,rnd(6,9),g)}
-  for(const [x,z] of [[-24,18],[24,14],[-40,14],[41,13]]){const t=grp(x,0,z,g);cyl(.3,.45,2.4,wood,0,1.2,0,t,6);const m=M(0x3f7d3a,{flatShading:true});leaves.push(m);const crown=mk(new THREE.IcosahedronGeometry(2,1),m,0,3.4,0,t);foliage.push({mesh:crown,phase:rnd(0,7),amp:.04})}
-  for(let i=0;i<120;i++){const s=i%2?1:-1;ball(.3,M([0xe8566d,0xffc94a,0xf2f0ff,0xa95bd1][i%4]),s*rnd(28,39),.25,rnd(-2,16)>14?rnd(15,17):rnd(-24,-19),g,6)}});
+stage([-32,6],g=>{
+  // Four-part Chaharbagh: axial paths and narrow water rills meet at a central basin.
+  water(7,16,-32,6,g);water(7,16,32,6,g);
+  box(68,.18,2.4,trim,0,.12,-3,g);box(2.4,.18,54,trim,0,.12,-3,g);
+  water(1.05,52,0,-3,g);water(64,1.05,0,-3,g);
+  for(const s of[-1,1]){
+    box(1.35,.2,52,light,s*1.25,.16,-3,g);
+    box(64,.2,1.35,light,0,.16,-3+s*1.25,g);
+  }
+  // Central stone fountain, kept low to preserve sight lines and mobile performance.
+  box(3.2,.42,3.2,trim,0,.3,-3,g);
+  cyl(1.18,1.38,.42,light,0,.72,-3,g,16);
+  cyl(.72,.86,.48,gold,0,1.12,-3,g,12);
+  cyl(.18,.22,.85,light,0,1.72,-3,g,10);
+  // Symmetric cypress rows define the four garden quarters.
+  for(let z=-20;z<=14;z+=5.5)for(const s of[-1,1]){
+    cypress(s*26.5,z,rnd(6,9),g);
+    if(z<-4)cypress(s*37.5,z,rnd(6,9),g);
+  }
+  for(const [x,z] of [[-24,18],[24,14],[-40,14],[41,13]]){
+    const t=grp(x,0,z,g);cyl(.3,.45,2.4,wood,0,1.2,0,t,6);
+    const m=M(0x3f7d3a,{flatShading:true});leaves.push(m);
+    const crown=mk(new THREE.IcosahedronGeometry(2,1),m,0,3.4,0,t);
+    foliage.push({mesh:crown,phase:rnd(0,7),amp:.04});
+  }
+  // Four balanced flower beds instead of random scattered blooms.
+  const petals=[0xe8566d,0xffc94a,0xf2f0ff,0xa95bd1];
+  for(const sx of[-1,1])for(const sz of[-1,1]){
+    for(let i=0;i<18;i++){
+      const x=sx*(7+(i%6)*2.1),z=sz*(7+Math.floor(i/6)*3.1);
+      ball(.24,M(petals[(i+(sx>0?1:0)+(sz>0?2:0))%4]),x,.25,z,g,6);
+    }
+  }
+});
 /* ۶ بازار */
 stage([20,33],g=>{const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<6;i++){const s=i<3?-1:1,x=s*(13+(i%3)*5),z=33;box(3.6,1,2,wood,x,.5,z,g);for(const a of[-1.7,1.7])cyl(.08,.08,3,wood,x+a,1.5,z+1,g,5);const r=box(4.2,.18,3.2,M(c[i%4]),x,3.1,z+.2,g);r.rotation.x=.18;for(let k=0;k<5;k++)ball(.3,M(c[(i+k)%4]),x+rnd(-1.4,1.4),1.25,z+rnd(-.6,.6),g,8);person(x,z+3,c[(i+1)%4],2,1,0,g)}});
 /* ۷ دیوار و دروازه */
