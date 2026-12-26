@@ -98,7 +98,7 @@ document.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')report('ب
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { createLivingWorld, createExpressiveFace } from './city-world.js';
+import { createLivingWorld, createExpressiveFace, applyCinematicPbr } from './city-world.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -165,6 +165,10 @@ const stoneTex=(rx,ry)=>tex(256,256,(g,w,h)=>{g.fillStyle='#d9b98a';g.fillRect(0
 const tileTex=(rx,ry)=>tex(128,128,(g,w,h)=>{g.fillStyle='#17606e';g.fillRect(0,0,w,h);for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=`hsl(${rnd(182,192)} 55% ${rnd(30,40)}%)`;g.fillRect(x*32+1+(y%2)*16,y*32+1,30,30)}g.fillStyle='#e9b949';g.fillRect(0,0,w,10);g.fillRect(0,h-10,w,10);g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4;g.moveTo(64,64);g.ellipse(64+Math.cos(a)*16,64+Math.sin(a)*16,13,6,a,0,7)}g.fillStyle='#f6dfae';g.fill();g.fillStyle='#e9b949';g.beginPath();g.arc(64,64,9,0,7);g.fill()},rx,ry);
 const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...o});
 const stone=M(0xffffff,{map:stoneTex(1,1)}),light=M(0xf0d5a4),trim=M(0xdcb67c),dark=M(0x3b2026),gold=M(0xf0bc4e,{metalness:.65,roughness:.32}),teal=M(0x1f7a80,{roughness:.5}),wood=M(0x6a432b);
+for(const [material,asset] of [
+  [stone,'sandstone'],[light,'limestone'],[trim,'plaster'],[gold,'bronze'],
+  [teal,'ceramic'],[wood,'oak'],[mudA,'terracotta'],[mudB,'terracotta'],[skinM,'skin']
+])applyCinematicPbr(material,renderer,asset);
 const mk=(geo,mat,x=0,y=0,z=0,p=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!isMobile;m.receiveShadow=!isMobile;p.add(m);return m};
 const box=(w,h,d,mat,x,y,z,p)=>mk(new THREE.BoxGeometry(w,h,d),mat,x,y,z,p);
 function sbox(w,h,d,x,y,z,p){const side=(a)=>M(0xffffff,{map:stoneTex(a/6,h/6)}),sx=side(d),sz=side(w);return box(w,h,d,[sx,sx,light,light,sz,sz],x,y,z,p)}
@@ -222,7 +226,7 @@ const npcFabricTexture=(()=>{
 const npcFabricCache=new Map();
 const npcFabricMat=color=>{
   const key=String(color);let m=npcFabricCache.get(key);
-  if(!m){m=new THREE.MeshStandardMaterial({color,map:npcFabricTexture,roughness:.93,metalness:0});npcFabricCache.set(key,m)}
+  if(!m){m=new THREE.MeshStandardMaterial({color,map:npcFabricTexture,roughness:.93,metalness:0});applyCinematicPbr(m,renderer,'woven');npcFabricCache.set(key,m)}
   return m;
 };
 function createNpcRobeGeometry(){
@@ -270,22 +274,21 @@ const npcGeo={
 function person(x,z,c,rx,rz,y=0,p=scene,attire=false){
   const g=new THREE.Group();p.add(g);
   const robe=npcFabricMat(c),skin=npcMat(0xc98e65),hairMat=npcMat(0x33251d);
+  applyCinematicPbr(skin,renderer,'skin');
   mk(npcGeo.robe,robe,0,0,0,g);
   mk(npcGeo.hem,npcMat(0x9a784e),0,.085,0,g).rotation.x=Math.PI/2;
   mk(npcGeo.neck,skin,0,1.39,0,g);
-  mk(npcGeo.head,skin,0,1.55,0,g);
-  const hair=mk(npcGeo.hair,hairMat,0,1.68,-.055,g);hair.scale.set(.98,.68,.9);
-  mk(npcGeo.nose,skin,0,1.53,.235,g).rotation.x=-Math.PI/2;
-  // Eyes, brows and ears give the face readable features even at normal gameplay distance.
-  for(const side of [-1,1]){
-    mk(npcGeo.eye,npcMat(0x241a15),side*.082,1.59,-.207,g);
-    mk(npcGeo.brow,hairMat,side*.082,1.635,-.207,g);
-    const ear=mk(npcGeo.ear,skin,side*.235,1.55,0,g);ear.scale.set(.72,1.1,.72);
-  }
-  if(people.length%3===0){const beard=mk(npcGeo.beard,hairMat,0,1.39,-.13,g);beard.scale.set(.78,.72,.68)}
+  const faceRig=createExpressiveFace(g,{
+    front:-1,quality:attire?'high':'low',
+    skinTone:0xc98e65,skinLight:0xd9a17c,skinShade:0x75412f,
+    hairTone:0x33251d,hairHighlight:0x68432e,lipTone:0x8c4c45,
+    beard:people.length%3===0?'short':people.length%4===0?'moustache':'none',
+    seed:people.length+17,renderer
+  });
+  faceRig.group.position.set(0,1.55,0);faceRig.group.scale.setScalar(.76);
   mk(npcGeo.belt,gold,0,1.2,0,g).rotation.x=Math.PI/2;
   if(attire){
-    mk(npcGeo.cap,npcMat(0xc69b59),0,1.78,0,g);
+    mk(npcGeo.cap,npcMat(0xc69b59),0,1.84,0,g);
     const sash=mk(npcGeo.sash,npcMat(0x8e3540),.12,.86,0,g);sash.rotation.z=-.42;
     if(people.length%2===0)mk(npcGeo.bag,npcMat(0x80502e),-.34,.92,-.22,g);
   }
@@ -302,7 +305,7 @@ function person(x,z,c,rx,rz,y=0,p=scene,attire=false){
     mk(npcGeo.shoe,npcMat(0x49372b),0,-.39,.075,pivot);
     return pivot;
   });
-  people.push({g,x,z,rx,rz,y,a:rnd(0,7),v:rnd(.12,.3)*(Math.random()<.5?-1:1),arms,legs,phase:rnd(0,7)});
+  people.push({g,x,z,rx,rz,y,a:rnd(0,7),v:rnd(.12,.3)*(Math.random()<.5?-1:1),arms,legs,faceRig,phase:rnd(0,7)});
 }
 function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,256,(g,w,h)=>{g.fillStyle='#176f83';g.fillRect(0,0,w,h);for(let i=0;i<54;i++){const a=rnd(0,w),b=rnd(0,h);g.strokeStyle=`rgba(190,245,239,${rnd(.08,.3)})`;g.lineWidth=rnd(1,3);g.beginPath();g.moveTo(a,b);g.quadraticCurveTo(a+14,b-5,a+32,b);g.stroke()}},w/5,d/5);
   const m=new THREE.MeshPhysicalMaterial({color:0xffffff,map:t,roughness:.17,metalness:.16,clearcoat:.9,clearcoatRoughness:.1,envMapIntensity:1.15});
@@ -759,7 +762,7 @@ function dabir3d(){
   const faceRig=createExpressiveFace(g,{
     skinTone:0xb87550,skinLight:0xd69a70,skinShade:0x75412f,
     hairTone:0x211711,hairHighlight:0x382319,lipTone:0x8c4c45,
-    quality:'hero',beard:'full',seed:27,front:1
+    quality:'hero',beard:'full',seed:27,front:1,renderer
   });
   const head=faceRig.group;head.name='Expressive animated face';head.position.set(0,2.18,0);head.scale.setScalar(1.04);
   const {eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth}=faceRig;
@@ -992,6 +995,7 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
     }
     h.g.position.set(px,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,pz);
     if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.x=.12+gait*.32;h.arms[1].rotation.x=.12-gait*.32;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(Math.cos(h.a)*h.rx,-Math.sin(h.a)*h.rz);h.g.rotation.z=gait*.018;h.g.position.y+=Math.abs(gait)*.025}
+    h.faceRig?.update(t,0);
   }
   foliage.forEach(f=>{f.mesh.rotation.z=Math.sin(t*.8+f.phase)*f.amp;f.mesh.rotation.x=Math.cos(t*.65+f.phase)*f.amp*.45});
   waters.forEach(w=>{w.texture.offset.y=t*.03;w.texture.offset.x=Math.sin(t*.3)*.04;if(w.material.userData.shader)w.material.userData.shader.uniforms.uTime.value=t});
@@ -1055,14 +1059,14 @@ $('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
 
 /* قدم زدن */
 const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
-const townBazaars=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
+const townBazaars=[[-34,-23,0,.56],[34,-23,0,.56],[34,0,0,.56]];
 for(const [cx,cz,rotation,scale] of townBazaars){
   const c=Math.cos(rotation),s=Math.sin(rotation);
   for(let i=0;i<6;i++){
-    const lx=(i%3-1)*9,lz=(Math.floor(i/3)-.5)*17,localZ=lz+1.1;
+    const lx=(i%3-1)*12,lz=(Math.floor(i/3)-.5)*17,localZ=lz+1.1;
     const wx=cx+(lx*c+localZ*s)*scale,wz=cz+(-lx*s+localZ*c)*scale;
-    const hx=(Math.abs(c)*3.3+Math.abs(s)*4.0)*scale+.55;
-    const hz=(Math.abs(s)*3.3+Math.abs(c)*4.0)*scale+.55;
+    const hx=(Math.abs(c)*3.45+Math.abs(s)*5.2)*scale+.3;
+    const hz=(Math.abs(s)*3.45+Math.abs(c)*5.2)*scale+.3;
     addPedestrianObstacle(wx,wz,hx,hz,0);
   }
 }
@@ -1097,7 +1101,7 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const playerFace=createExpressiveFace(rig,{
     front:1,quality:'hero',skinTone:0x9b694c,skinLight:0xc58b66,skinShade:0x75412f,
     hairTone:0x211711,hairHighlight:0x493326,lipTone:0x874c46,
-    beard:'short',seed:41
+    beard:'short',seed:41,renderer
   });
   playerFace.group.position.set(0,1.88,.015);playerFace.group.scale.setScalar(.92);
   const headband=mk(new THREE.TorusGeometry(.292,.038,8,40),linenMat,0,.035,0,playerFace.group);headband.rotation.x=Math.PI/2;
@@ -1118,7 +1122,7 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const shoulder=mk(new THREE.BoxGeometry(.72,.18,.48),linenMat,0,1.48,-.04,rig);shoulder.rotation.z=.04;
   avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
   scene.add(avatar);
-  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,vx:0,vz:0,walls:solid(),n:0,avatar,rig,arms,legs,face:playerFace};
+  walk={x:-20,z:-24,yaw:0,pitch:.02,y:0,mx:0,my:0,vx:0,vz:0,walls:solid(),n:0,avatar,rig,arms,legs,face:playerFace};
   camera.fov=62;camera.near=.3;camera.updateProjectionMatrix();
   camera.position.set(walk.x,walk.y+4.1,walk.z+6);camera.lookAt(walk.x,walk.y+1.9,walk.z);
   renderer.domElement.style.touchAction='none'}
