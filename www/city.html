@@ -719,13 +719,99 @@ addCityArchitecture();
 function soldier(x,z,c,p=scene,s=1){const g=grp(x,0,z,p);g.scale.setScalar(s);cone(.55,1.9,M(c),0,.95,0,g);ball(.34,skinM,0,2.15,0,g);cyl(.3,.36,.35,gold,0,2.5,0,g);cyl(.06,.06,3.8,wood,.6,1.9,0,g,6);cone(.18,.6,gold,.6,4.1,0,g,6);return g}
 
 /* دبیر */
-function dabir3d(){const g=new THREE.Group(),robe=M(0x20408f,{roughness:.6}),hair=M(0xe9e4da),red=M(0x9c2f3d);
-  cyl(.55,1.25,2.7,robe,0,1.35,0,g,20);mk(new THREE.TorusGeometry(1.2,.1,8,28),gold,0,.2,0,g).rotation.x=Math.PI/2;mk(new THREE.TorusGeometry(.8,.11,8,28),gold,0,1.75,0,g).rotation.x=Math.PI/2;
-  const head=grp(0,3.35,0,g);ball(.68,M(0xd9a577),0,0,0,head,24);for(let r=0;r<3;r++)for(let i=0;i<5-r;i++)ball(.22,hair,(i-(4-r)/2)*.27,-.42-r*.24,.5-r*.04,head,10);
-  for(const s of[-1,1]){ball(.09,M(0x1a1010),s*.23,.08,.62,head,8);box(.28,.08,.1,hair,s*.23,.27,.63,head).rotation.z=-s*.15;mk(new THREE.CapsuleGeometry(.09,.3,4,8),hair,s*.2,-.2,.68,head).rotation.z=s*1.2}
-  ball(.14,M(0xd9a577),0,-.06,.68,head,10);const hat=grp(0,0,0,head);cyl(.62,.7,.75,red,0,.75,0,hat,20);mk(new THREE.TorusGeometry(.7,.09,8,28),gold,0,.45,0,hat).rotation.x=Math.PI/2;
-  const arm=grp(.7,2.35,0,g);mk(new THREE.CapsuleGeometry(.22,.9,4,10),robe,.3,-.3,.3,arm).rotation.set(-.6,0,.7);const sc=cyl(.2,.2,1.5,M(0xf3e3bb),.65,-.6,.75,arm);sc.rotation.z=Math.PI/2;for(const s of[-.82,.82])ball(.17,gold,.65+s,-.6,.75,arm,8);
-  mk(new THREE.CapsuleGeometry(.22,.9,4,10),robe,-.85,1.9,.1,g).rotation.z=-.35;g.scale.setScalar(2);scene.add(g);return{g,head,arm,hat,hop:2}}
+function dabir3d(){
+  const g=new THREE.Group();g.name='Cinematic Persian royal scribe';
+  const skin=M(0xb87550,{roughness:.82}),skinLight=M(0xd69a70,{roughness:.78}),skinShade=M(0x75412f,{roughness:.9});
+  const hair=M(0x211711,{roughness:.94}),hairHi=M(0x382319,{roughness:.9});
+  const goldEmb=M(0xd6a84f,{metalness:.48,roughness:.48}),goldBright=M(0xf0cc76,{metalness:.58,roughness:.32});
+  const ivory=M(0xe8d8b5,{roughness:.88}),dark=M(0x281a16,{roughness:.8});
+  const blueTex=(()=>{
+    const c=document.createElement('canvas');c.width=512;c.height=512;const q=c.getContext('2d');
+    const grad=q.createLinearGradient(0,0,512,512);grad.addColorStop(0,'#1b397b');grad.addColorStop(.48,'#3159a4');grad.addColorStop(1,'#172e69');q.fillStyle=grad;q.fillRect(0,0,512,512);
+    for(let i=0;i<18000;i++){const x=(i*73)%512,y=(i*137)%512;q.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(5,12,35,.055)';q.fillRect(x,y,1+(i%3),1)}
+    q.strokeStyle='#d9ad55';q.lineWidth=8;q.strokeRect(16,16,480,480);q.lineWidth=3;q.strokeRect(29,29,454,454);
+    for(let y=42;y<480;y+=42){q.strokeStyle='rgba(239,195,103,.78)';q.lineWidth=2;q.beginPath();q.moveTo(38,y);q.lineTo(474,y);q.stroke();
+      for(let x=45;x<475;x+=38){q.fillStyle='#e7bf6b';q.beginPath();q.arc(x,y,3.2,0,Math.PI*2);q.fill();q.beginPath();q.arc(x+12,y+12,2,0,Math.PI*2);q.fill()}}
+    // Mirrored winged-lion emblems woven into the royal blue cloth.
+    for(const side of [-1,1]){q.save();q.translate(256+side*105,275);q.scale(side,1);q.fillStyle='#d9ae58';q.strokeStyle='#f0ce7d';q.lineWidth=5;
+      q.beginPath();q.moveTo(0,8);q.bezierCurveTo(22,-45,72,-70,82,-104);q.bezierCurveTo(48,-94,32,-78,18,-62);q.bezierCurveTo(35,-112,20,-132,8,-145);q.bezierCurveTo(5,-96,-8,-76,-20,-52);q.bezierCurveTo(-40,-82,-56,-88,-72,-88);q.bezierCurveTo(-43,-45,-23,-10,0,8);q.closePath();q.fill();q.stroke();
+      q.beginPath();q.arc(0,-8,20,0,Math.PI*2);q.fill();q.restore()}
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+  })();
+  const robeMat=new THREE.MeshStandardMaterial({map:blueTex,roughness:.88,metalness:.02});
+  const robeGeo=new THREE.LatheGeometry([
+    new THREE.Vector2(.27,.08),new THREE.Vector2(.36,.18),new THREE.Vector2(.43,.42),
+    new THREE.Vector2(.39,.72),new THREE.Vector2(.33,1.08),new THREE.Vector2(.3,1.38),new THREE.Vector2(.32,1.52)
+  ],32);
+  const robe=mk(robeGeo,robeMat,0,.08,0,g);
+  const hem=mk(new THREE.TorusGeometry(.39,.035,8,48),goldEmb,0,.16,0,g);hem.rotation.x=Math.PI/2;
+  const collar=mk(new THREE.TorusGeometry(.23,.055,8,40),goldBright,0,1.53,0,g);collar.rotation.x=Math.PI/2;
+  const belt=mk(new THREE.TorusGeometry(.34,.055,8,40),goldEmb,0,.62,0,g);belt.rotation.x=Math.PI/2;
+  const buckle=mk(new THREE.BoxGeometry(.2,.2,.08),goldBright,0,.62,.34,g);
+  // Embroidered front opening and shoulder-to-hem ceremonial sash.
+  const trimGeo=new THREE.BoxGeometry(.075,1.32,.035);
+  for(const side of[-1,1]){
+    const edge=mk(trimGeo,goldEmb,side*.13,.91,.315,g);edge.rotation.z=side*.09;
+    for(let k=0;k<8;k++){const flower=mk(new THREE.TorusGeometry(.045,.012,5,12),goldBright,side*.13,.35+k*.16,.345,g);flower.rotation.x=Math.PI/2}
+  }
+  const neck=mk(new THREE.CylinderGeometry(.13,.15,.25,16),skin,0,1.62,0,g);
+  const head=grp(0,2.18,0,g);head.name='Expressive animated face';
+  const skull=ball(.39,skinLight,0,0,0,head,28);skull.scale.set(.91,1.12,.88);
+  // Jaw and cheek volumes keep the face soft and appealing rather than low-poly.
+  ball(.27,skin,0,-.19,.12,head,20).scale.set(1,.58,.72);
+  for(const side of[-1,1])ball(.15,skinLight,side*.23,-.04,.245,head,16).scale.set(1,.75,.55);
+  // Eyes are layered: ivory sclera, iris, pupil, catchlight, lids and expressive brows.
+  for(const side of[-1,1]){
+    const eye=ball(.105,ivory,side*.145,.075,.318,head,18);eye.scale.set(1,.72,.48);
+    ball(.061,M(0x6a3d22),side*.145,.07,.36,head,16).scale.set(1,.92,.55);
+    ball(.034,dark,side*.145,.068,.386,head,14);
+    ball(.012,ivory,side*.165,.092,.402,head,8);
+    const brow=mk(new THREE.CapsuleGeometry(.035,.18,4,8),hair,side*.15,.22,.32,head);brow.rotation.z=-side*.18;
+    const lid=mk(new THREE.TorusGeometry(.095,.012,5,20,Math.PI),skinShade,side*.145,.075,.34,head);lid.rotation.z=Math.PI;
+    const ear=ball(.105,skin,side*.38,-.015,0,head,14);ear.scale.set(.62,1,.68);
+    ball(.045,skinShade,side*.405,-.015,.035,head,10);
+  }
+  // Sculpted nose bridge, rounded tip, nostrils and a subtle smiling mouth.
+  const bridge=mk(new THREE.CapsuleGeometry(.052,.17,5,10),skin,0,-.025,.36,head);bridge.rotation.x=-.12;
+  ball(.09,skinLight,0,-.12,.39,head,16).scale.set(1,.72,.8);
+  for(const side of[-1,1])ball(.025,skinShade,side*.052,-.155,.405,head,8);
+  const mouth=mk(new THREE.CapsuleGeometry(.025,.12,3,8),skinShade,0,-.245,.315,head);mouth.rotation.z=Math.PI/2;
+  // A full, textured beard with a tapered silhouette and layered curls.
+  const beardGeo=new THREE.LatheGeometry([new THREE.Vector2(.04,-.48),new THREE.Vector2(.16,-.4),new THREE.Vector2(.23,-.2),new THREE.Vector2(.25,-.02),new THREE.Vector2(.2,.1),new THREE.Vector2(.1,.16)],20);
+  const beard=mk(beardGeo,hair,0,-.28,.17,head);beard.scale.set(1,.95,.72);
+  for(let i=0;i<22;i++){const a=i*2.399,rr=.07+(i%5)*.033;const curl=ball(.065+(i%3)*.008,i%4===0?hairHi:hair,Math.cos(a)*rr,-.12-(i%7)*.047,.315+Math.sin(a)*rr,head,9);curl.scale.set(1,.85,.7)}
+  // Dense curls framing the forehead and back of the head, not a single smooth helmet.
+  for(let i=0;i<38;i++){const a=i/38*Math.PI*2;const x=Math.cos(a)*.32,y=.19+Math.sin(a)*.22,z=Math.sin(a)*.22;
+    const c=ball(.09+(i%3)*.012,i%5===0?hairHi:hair,x,y,z,head,10);c.scale.set(1,.92,.9)}
+  for(let i=0;i<13;i++){const x=(i-6)*.047;const c=ball(.085,hair,x,.34+Math.sin(i*.65)*.035,.13,head,10);c.scale.set(1,.72,.9)}
+  // Royal embroidered collar, linen under-tunic and cuffs.
+  const under=mk(new THREE.CylinderGeometry(.19,.23,.42,20),ivory,0,1.35,.03,g);
+  const collarV=mk(new THREE.ConeGeometry(.22,.38,4),goldEmb,0,1.48,.24,g);collarV.rotation.z=Math.PI;
+  const arm=grp(.39,1.34,0,g);arm.name='Writing hand animation pivot';
+  const sleeve=mk(new THREE.CapsuleGeometry(.19,.62,6,12),robeMat,.08,-.28,.02,arm);sleeve.rotation.z=-.22;
+  const cuff=mk(new THREE.TorusGeometry(.17,.035,7,24),goldEmb,.08,-.62,.02,arm);cuff.rotation.x=Math.PI/2;
+  const forearm=mk(new THREE.CapsuleGeometry(.105,.43,5,10),skinLight,.13,-.86,.08,arm);forearm.rotation.z=-.2;
+  const hand=grp(.16,-1.08,.16,arm);
+  for(let i=0;i<4;i++){const finger=mk(new THREE.CapsuleGeometry(.027,.14,3,6),skin,((i-1.5)*.045),-.07,.055,hand);finger.rotation.z=(i-1.5)*.12}
+  const thumb=mk(new THREE.CapsuleGeometry(.035,.1,3,6),skin,.11,-.015,.08,hand);thumb.rotation.z=-.8;
+  // Reed stylus in the right hand.
+  const stylus=mk(new THREE.CylinderGeometry(.012,.025,.62,8),wood,.23,-1.0,.22,arm);stylus.rotation.z=-.32;
+  const tip=mk(new THREE.ConeGeometry(.022,.09,8),goldBright,.23,-1.34,.22,arm);tip.rotation.z=Math.PI;
+  // Left arm supports a large clay tablet; its wedge marks are raised dark impressions.
+  const left=grp(-.42,1.28,0,g);left.rotation.z=.12;
+  mk(new THREE.CapsuleGeometry(.19,.65,6,12),robeMat,-.04,-.3,0,left).rotation.z=.22;
+  mk(new THREE.CapsuleGeometry(.105,.38,5,10),skinLight,-.1,-.72,.05,left).rotation.z=.2;
+  const tablet=grp(-.2,-.91,.2,left);tablet.rotation.set(-.12,0,-.2);
+  const slab=mk(new THREE.BoxGeometry(.72,1.02,.13),M(0x987052,{roughness:1}),0,0,0,tablet);slab.rotation.z=-.08;
+  for(let row=0;row<8;row++)for(let col=0;col<4;col++){
+    const mark=mk(new THREE.ConeGeometry(.027,.12,3),M(0x63442f,{roughness:1}),-.23+col*.15,.34-row*.095,.075,tablet);mark.rotation.z=(col%2?-.65:.65);
+  }
+  const thumbL=mk(new THREE.CapsuleGeometry(.04,.13,3,6),skin,-.02,-.88,.28,left);thumbL.rotation.z=.8;
+  // A soft gold circlet and a single curled forelock echo the supplied character reference.
+  const circlet=mk(new THREE.TorusGeometry(.34,.035,7,40),goldEmb,0,.25,0,head);circlet.rotation.x=Math.PI/2;
+  const jewel=ball(.07,goldBright,0,.31,.32,head,12);
+  return{g,head,arm,hat:circlet,hop:2,tablet,left,robeMat,blueTex};
+}
 const scribe=dabir3d();scribe.g.position.set(9,0,50);scribe.g.rotation.y=.35;
 
 /* دیو و لشکرش */
