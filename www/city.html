@@ -810,6 +810,8 @@ function dabir3d(){
   // A soft gold circlet and a single curled forelock echo the supplied character reference.
   const circlet=mk(new THREE.TorusGeometry(.34,.035,7,40),goldEmb,0,.25,0,head);circlet.rotation.x=Math.PI/2;
   const jewel=ball(.07,goldBright,0,.31,.32,head,12);
+  g.scale.setScalar(2);
+  scene.add(g);
   return{g,head,arm,hat:circlet,hop:2,tablet,left,robeMat,blueTex};
 }
 const scribe=dabir3d();scribe.g.position.set(9,0,50);scribe.g.rotation.y=.35;
