@@ -81,6 +81,30 @@ export function createLivingWorld(scene, renderer) {
     box(citadel,.8,1.1,13,sandstone,x,4.0,13.2);
     for(let i=0;i<5;i++) box(citadel,.95,.18,1.0,gold,x,3.25+i*.34,17-i*.95);
   }
+  // Paired monumental Achaemenid bull guardians at the foot of the Apadana stair.
+  // Shared instanced parts keep the sculpture detail to a small, predictable draw-call count.
+  const guardianParts = (geo, material, transforms) => {
+    const mesh=new THREE.InstancedMesh(geo,material,transforms.length);
+    const dummy=new THREE.Object3D();
+    transforms.forEach((t,i)=>{
+      dummy.position.set(t[0],t[1],t[2]);
+      dummy.rotation.set(t[3]||0,t[4]||0,t[5]||0);
+      dummy.scale.set(t[6]||1,t[7]||1,t[8]||1);
+      dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate=true; citadel.add(mesh);
+  };
+  const guardians=[-1,1];
+  guardianParts(new THREE.BoxGeometry(3.9,.85,4.2),sandstone,guardians.map(s=>[s*14, .58, 20.6]));
+  guardianParts(new THREE.SphereGeometry(1,10,8),pale,guardians.map(s=>[s*14,2.0,20.55,0,0,0,1.18,.92,1.55]));
+  guardianParts(new THREE.SphereGeometry(.62,10,8),pale,guardians.map(s=>[s*14,3.0,21.55,0,0,0,.78,.9,.72]));
+  guardianParts(new THREE.SphereGeometry(.38,8,6),gold,guardians.map(s=>[s*14,2.83,22.08,0,0,0,.9,.65,.55]));
+  guardianParts(new THREE.ConeGeometry(.22,.9,7),gold,guardians.flatMap(s=>[-1,1].map(side=>[s*14+side*.43,3.48,21.45,0,0,side*.38,1,1,1])));
+  guardianParts(new THREE.BoxGeometry(1.0,1.65,.24),pale,guardians.flatMap(s=>[-1,1].map(side=>[s*14+side*1.08,2.25,19.95,0,0,side*.2,1.2,1,1.35])));
+  guardianParts(new THREE.BoxGeometry(.24,.16,1.1),gold,guardians.flatMap(s=>[-1,1].flatMap(side=>[0,1,2].map(k=>[s*14+side*(1.55+k*.16),2.35+k*.13,19.65-k*.38,0,0,side*.12,1,1,1]))));
+  guardianParts(new THREE.BoxGeometry(.48,1.05,.52),pale,guardians.flatMap(s=>[-1,1].flatMap(side=>[-1,1].map(front=>[s*14+side*.66,.98,20.1+front*1.15,0,0,0,1,1,1]))));
+  // Gold collars visually join the guardian heads to their bodies.
+  guardianParts(new THREE.TorusGeometry(.57,.09,6,12),gold,guardians.map(s=>[s*14,2.88,21.08,Math.PI/2,0,0,1,1,1]));
   for(const x of [-7,7]) {
     cylinder(citadel,.9,1.2,8,pale,x,7,-15,16);
     cylinder(citadel,1.4,1.4,.65,gold,x,11.3,-15,16);
