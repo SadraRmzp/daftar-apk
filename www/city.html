@@ -197,11 +197,33 @@ function lion(x,z,ry,p,y=0){const g=new THREE.Group();g.position.set(x,y,z);g.ro
 function cypress(x,z,h,p){mk(new THREE.CylinderGeometry(.18,.25,1,6),wood,x,.5,z,p);const pts=[[0,0],[.75,.08],[1.05,.28],[.85,.55],[.45,.8],[0,1]].map(([r,y])=>new THREE.Vector2(r*h*.13,y*h));
   const crown=mk(new THREE.LatheGeometry(pts,11),M(new THREE.Color().setHSL(rnd(.38,.43),.45,rnd(.16,.22)),{flatShading:true}),x,.8,z,p);foliage.push({mesh:crown,phase:rnd(0,7),amp:.025})}
 function flag(x,y,z,p,c){mk(new THREE.CylinderGeometry(.08,.1,5,6),gold,x,y+2.5,z,p);const g=new THREE.PlaneGeometry(2.6,1.5,14,4);g.translate(1.3,0,0);const m=mk(g,M(c,{side:THREE.DoubleSide}),x,y+4.1,z,p);flags.push(m)}
-function person(x,z,c,rx,rz,y=0,p=scene,attire=false){const g=new THREE.Group();p.add(g);const robe=M(c,{roughness:.82}),skin=M(0xc98e65);mk(new THREE.ConeGeometry(.42,1.35,10),robe,0,.68,0,g);mk(new THREE.SphereGeometry(.24,12,10),skin,0,1.55,0,g);mk(new THREE.TorusGeometry(.29,.055,6,12),gold,0,1.2,0,g).rotation.x=Math.PI/2;
-  if(attire){mk(new THREE.CylinderGeometry(.24,.3,.16,8),M(0xc69b59),0,1.78,0,g);const sash=mk(new THREE.BoxGeometry(.14,.92,.46),M(0x8e3540),.12,.86,0,g);sash.rotation.z=-.42;if(people.length%2===0)mk(new THREE.BoxGeometry(.34,.38,.2),M(0x80502e),-.34,.92,-.22,g)}
-  const arms=[-1,1].map(side=>{const a=mk(new THREE.CapsuleGeometry(.11,.5,4,8),robe,side*.37,1.02,0,g);a.rotation.z=-side*.35;return a});
-  const legs=[-1,1].map(side=>{const pivot=grp(side*.16,.38,0,g);mk(new THREE.CylinderGeometry(.105,.12,.42,8),dark,0,-.18,0,pivot);return pivot});
-  people.push({g,x,z,rx,rz,y,a:rnd(0,7),v:rnd(.12,.3)*(Math.random()<.5?-1:1),arms,legs,phase:rnd(0,7)})}
+// Reuse NPC geometry and palette materials: avoid per-character GPU allocations.
+const npcMatCache=new Map();
+const npcMat=(color,options={})=>{const key=String(color)+'|'+JSON.stringify(options);let m=npcMatCache.get(key);if(!m){m=M(color,options);npcMatCache.set(key,m)}return m};
+const npcGeo={
+  robe:new THREE.ConeGeometry(.42,1.35,10),
+  head:new THREE.SphereGeometry(.24,12,10),
+  belt:new THREE.TorusGeometry(.29,.055,6,12),
+  cap:new THREE.CylinderGeometry(.24,.3,.16,8),
+  sash:new THREE.BoxGeometry(.14,.92,.46),
+  bag:new THREE.BoxGeometry(.34,.38,.2),
+  arm:new THREE.CapsuleGeometry(.11,.5,4,8),
+  leg:new THREE.CylinderGeometry(.105,.12,.42,8)
+};
+function person(x,z,c,rx,rz,y=0,p=scene,attire=false){
+  const g=new THREE.Group();p.add(g);
+  const robe=npcMat(c,{roughness:.82}),skin=npcMat(0xc98e65);
+  mk(npcGeo.robe,robe,0,.68,0,g);mk(npcGeo.head,skin,0,1.55,0,g);
+  mk(npcGeo.belt,gold,0,1.2,0,g).rotation.x=Math.PI/2;
+  if(attire){
+    mk(npcGeo.cap,npcMat(0xc69b59),0,1.78,0,g);
+    const sash=mk(npcGeo.sash,npcMat(0x8e3540),.12,.86,0,g);sash.rotation.z=-.42;
+    if(people.length%2===0)mk(npcGeo.bag,npcMat(0x80502e),-.34,.92,-.22,g);
+  }
+  const arms=[-1,1].map(side=>{const a=mk(npcGeo.arm,robe,side*.37,1.02,0,g);a.rotation.z=-side*.35;return a});
+  const legs=[-1,1].map(side=>{const pivot=grp(side*.16,.38,0,g);mk(npcGeo.leg,dark,0,-.18,0,pivot);return pivot});
+  people.push({g,x,z,rx,rz,y,a:rnd(0,7),v:rnd(.12,.3)*(Math.random()<.5?-1:1),arms,legs,phase:rnd(0,7)});
+}
 function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,256,(g,w,h)=>{g.fillStyle='#176f83';g.fillRect(0,0,w,h);for(let i=0;i<54;i++){const a=rnd(0,w),b=rnd(0,h);g.strokeStyle=`rgba(190,245,239,${rnd(.08,.3)})`;g.lineWidth=rnd(1,3);g.beginPath();g.moveTo(a,b);g.quadraticCurveTo(a+14,b-5,a+32,b);g.stroke()}},w/5,d/5);
   const m=new THREE.MeshPhysicalMaterial({color:0xffffff,map:t,roughness:.17,metalness:.16,clearcoat:.9,clearcoatRoughness:.1,envMapIntensity:1.15});
   m.onBeforeCompile=shader=>{shader.uniforms.uTime={value:0};shader.vertexShader=shader.vertexShader.replace('#include <common>',' #include <common>\nuniform float uTime;');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z += sin(position.x*1.55+uTime*1.15)*.035+sin(position.y*2.2-uTime*1.65)*.022;');m.userData.shader=shader};
