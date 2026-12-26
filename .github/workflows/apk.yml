@@ -2,6 +2,8 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
+    branches: [main, 'visual/**']
+  pull_request:
     branches: [main]
 jobs:
   apk:
@@ -19,6 +21,35 @@ jobs:
           cp -r node_modules/@fontsource/vazirmatn www/fonts/vz
           cp -r node_modules/@fontsource/lalezar www/fonts/lz
           sed -i 's#<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>#<link rel="stylesheet" href="fonts/vz/400.css"><link rel="stylesheet" href="fonts/vz/500.css"><link rel="stylesheet" href="fonts/vz/700.css"><link rel="stylesheet" href="fonts/lz/400.css">#' www/index.html
+      - name: Check inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active=False; self.kind='js'; self.parts=[]; self.items=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'script':
+                      a=dict(attrs)
+                      self.kind=a.get('type','js')
+                      self.active=not ('src' in a or self.kind in ('importmap','application/json','application/ld+json'))
+                      self.parts=[]
+              def handle_data(self, data):
+                  if self.active: self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == 'script' and self.active:
+                      self.items.append((self.kind,''.join(self.parts))); self.active=False
+          n=0
+          for name in ('www/index.html','www/city.html'):
+              parser=Scripts(); parser.feed(Path(name).read_text(encoding='utf-8'))
+              for kind, code in parser.items:
+                  if not code.strip(): continue
+                  suffix='.mjs' if kind=='module' else '.js'
+                  Path(f'/tmp/inline-{n}{suffix}').write_text(code,encoding='utf-8'); n+=1
+          print(f'Checking {n} inline scripts')
+          PY
+          for f in /tmp/inline-*.js /tmp/inline-*.mjs; do [ -f "$f" ] && node --check "$f"; done
       - name: Offline 3D library
         run: |
           T=node_modules/three
