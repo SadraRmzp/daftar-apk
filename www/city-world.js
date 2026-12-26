@@ -1,5 +1,65 @@
 import * as THREE from 'three';
 
+const cinematicTextureCache=new Map();
+const cinematicTextureQueue=[];
+let cinematicTextureActive=0,cinematicTextureLoader=null;
+function pumpCinematicTextures(){
+  if(!cinematicTextureLoader)cinematicTextureLoader=new THREE.TextureLoader();
+  while(cinematicTextureActive<2&&cinematicTextureQueue.length){
+    const task=cinematicTextureQueue.shift();cinematicTextureActive++;
+    cinematicTextureLoader.load(task.url,loaded=>{
+      const source=loaded.image;
+      const limit=task.mobile?512:768;
+      if(source&&source.width>limit){
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=limit;
+        const context=canvas.getContext('2d',{alpha:false});
+        context.drawImage(source,0,0,limit,limit);loaded.image=canvas;
+      }
+      loaded.colorSpace=task.kind==='albedo'?THREE.SRGBColorSpace:THREE.NoColorSpace;
+      loaded.wrapS=loaded.wrapT=THREE.RepeatWrapping;loaded.repeat.set(3,3);
+      loaded.anisotropy=Math.min(8,task.renderer.capabilities.getMaxAnisotropy());
+      loaded.generateMipmaps=true;loaded.minFilter=THREE.LinearMipmapLinearFilter;loaded.magFilter=THREE.LinearFilter;
+      task.entry.texture=loaded;task.entry.status='ready';
+      for(const [material,slots] of task.entry.users){
+        for(const slot of slots)material[slot]=loaded;
+        if(material.normalScale&&slots.has('normalMap'))material.normalScale.set(.58,.58);
+        material.needsUpdate=true;
+      }
+      cinematicTextureActive--;pumpCinematicTextures();
+    },undefined,error=>{
+      task.entry.status='failed';
+      console.warn('PBR texture fallback:',task.name,task.kind,error);
+      cinematicTextureActive--;pumpCinematicTextures();
+    });
+  }
+}
+export function applyCinematicPbr(material,renderer,name){
+  if(!material||!renderer||typeof window==='undefined'||typeof Image==='undefined')return material;
+  const mobile=typeof innerWidth!=='undefined'&&innerWidth<700;
+  for(const [slot,kind] of [['map','albedo'],['normalMap','normal'],['roughnessMap','roughness']]){
+    const key=name+':'+kind;
+    let entry=cinematicTextureCache.get(key);
+    if(!entry){
+      entry={texture:null,status:'queued',users:new Map()};
+      cinematicTextureCache.set(key,entry);
+      cinematicTextureQueue.push({
+        name,kind,entry,renderer,mobile,
+        url:new URL('./assets/pbr/'+name+'_'+kind+'.jpg',import.meta.url).href
+      });
+    }
+    let slots=entry.users.get(material);
+    if(!slots){slots=new Set();entry.users.set(material,slots)}
+    slots.add(slot);
+    if(entry.texture){
+      material[slot]=entry.texture;
+      if(slot==='normalMap'&&material.normalScale)material.normalScale.set(.58,.58);
+      material.needsUpdate=true;
+    }
+  }
+  pumpCinematicTextures();
+  return material;
+}
+
 let sharedFaceResources=null;
 const sharedFaceMaterials=new Map();
 
@@ -97,6 +157,7 @@ export function createExpressiveFace(parent,options={}){
   const skin=faceMaterial('skin',options.skinTone??0x9b694c);
   const skinLight=faceMaterial('skinLight',options.skinLight??0xc28b6b);
   const skinShade=faceMaterial('skinShade',options.skinShade??0x754b3a);
+  if(options.renderer){applyCinematicPbr(skin,options.renderer,'skin');applyCinematicPbr(skinLight,options.renderer,'skin');}
   const hair=faceMaterial('hair',options.hairTone??0x30231c);
   const hairHi=faceMaterial('hair',options.hairHighlight??0x5b3b2b);
   const ivory=faceMaterial('eye',0xf3e7d2),iris=faceMaterial('iris',options.irisTone??0x684329);
@@ -228,6 +289,8 @@ export function createLivingWorld(scene, renderer) {
   const gold = mat(0xe3b85e, .3, { metalness: .58 });
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
+  for(const [material,asset] of [[sandstone,'sandstone'],[pale,'limestone'],[shadow,'plaster'],[turquoise,'ceramic'],[lapis,'ceramic'],[copper,'copper'],[gold,'bronze'],[wood,'oak']])
+    applyCinematicPbr(material,renderer,asset);
   const isMobile = typeof innerWidth !== 'undefined' && innerWidth < 700;
   const root = new THREE.Group(); root.name = 'Living Iranian city';
   // Collision registry is declared before any bazaar stall is registered.
@@ -507,6 +570,7 @@ export function createLivingWorld(scene, renderer) {
     new THREE.Vector3(-36,.16,-54),new THREE.Vector3(8,.17,-39),
     new THREE.Vector3(50,.16,-48),new THREE.Vector3(110,.16,-28)
   ]);
+  const riverSamples=riverCurve.getPoints(240);
   const river=make(new THREE.TubeGeometry(riverCurve,100,3.8,12,false),waterMat,root);
   river.material.side=THREE.DoubleSide;
   const bankMat=mat(0xc9a477);
@@ -551,7 +615,19 @@ export function createLivingWorld(scene, renderer) {
     {name:'غله و حبوبات',kind:'grain'},{name:'ابریشم',kind:'silk'},{name:'نجاری',kind:'wood'},
     {name:'شیرینی‌پزی',kind:'sweets'},{name:'عطر و روغن',kind:'perfume'},{name:'ابزار کشاورزی',kind:'tools'}
   ];
-  const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
+  // All 18 shops are kept on the town's side terraces, with measured palace and river clearance.
+  const bazaarCenters=[[-34,-23,0,.56],[34,-23,0,.56],[34,0,0,.56]];
+  const bazaarFootprints=[];
+  const riverClearance=(cx,cz,hx,hz)=>{
+    let nearest=Infinity;
+    for(const point of riverSamples){
+      const dx=Math.max(Math.abs(point.x-cx)-hx,0),dz=Math.max(Math.abs(point.z-cz)-hz,0);
+      nearest=Math.min(nearest,Math.hypot(dx,dz));
+    }
+    return nearest;
+  };
+  const rectOverlap=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;
+  const palaceRect={minX:-23.5,maxX:23.5,minZ:-21.5,maxZ:13.5};
   const vendorSpots=[];
   // Reusable, higher-detail merchandise geometry. Every stall shares geometry/materials
   // so richer inventories do not multiply GPU resources unnecessarily.
@@ -606,6 +682,11 @@ export function createLivingWorld(scene, renderer) {
   };
   const produceMats=[mat(0xb63b32,.36),mat(0xe1a52f,.4),mat(0x648b3e,.42),mat(0x7d4a9c,.38)];
   const trimMat=mat(0xd9b66e,.38,{metalness:.38}), pageMat=mat(0xe4d4ad,.96), darkWood=mat(0x3e2a20,.92);
+  for(const [material,asset] of [
+    [stockMat.fabric,'woven'],[stockMat.silk,'silk'],[stockMat.carpet,'carpet'],
+    [stockMat.leather,'leather'],[stockMat.pottery,'terracotta'],[stockMat.gold,'bronze'],
+    [stockMat.copper,'copper'],[stockMat.perfume,'ceramic'],[darkWood,'walnut'],[pageMat,'plaster']
+  ])applyCinematicPbr(material,renderer,asset);
   function addShopStock(parent,x,z,kind){
     // Deep timber counter, inset display trays and carved corner supports.
     box(parent,4.55,.22,1.35,darkWood,x,.62,z+4.2);
@@ -711,11 +792,14 @@ export function createLivingWorld(scene, renderer) {
     const [cx,cz,rotation,scale]=bazaarCenters[district], quarter=new THREE.Group();
     quarter.position.set(cx,0,cz); quarter.rotation.y=rotation; quarter.scale.setScalar(scale); root.add(quarter);
     for(let i=0;i<6;i++) {
-      const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;
+      const x=(i%3-1)*12, z=(Math.floor(i/3)-.5)*17;
       const c=Math.cos(rotation),s=Math.sin(rotation),localZ=z+1.1;
       const wx=cx+(x*c+localZ*s)*scale,wz=cz+(-x*s+localZ*c)*scale;
-      const hx=(Math.abs(c)*3.3+Math.abs(s)*4.0)*scale+.55;
-      const hz=(Math.abs(s)*3.3+Math.abs(c)*4.0)*scale+.55;
+      // Footprint covers the shop, awning, supports and merchandise counter, with a safety margin.
+      const hx=(Math.abs(c)*3.45+Math.abs(s)*5.2)*scale+.3;
+      const hz=(Math.abs(s)*3.45+Math.abs(c)*5.2)*scale+.3;
+      const footprint={district,index:i,cx:wx,cz:wz,hx,hz,minRiverClearance:riverClearance(wx,wz,hx,hz)};
+      bazaarFootprints.push(footprint);
       addCrowdObstacle(wx,wz,hx,hz);
       box(quarter,6.6,4.5,5.8,sandstone,x,2.25,z);
       box(quarter,7,.35,6.2,pale,x,4.6,z);
@@ -809,18 +893,22 @@ export function createLivingWorld(scene, renderer) {
     const detailed=!isMobile&&spot.district===2;
     g.position.set(spot.x,0,spot.z+3.45);g.rotation.y=Math.PI;spot.quarter.add(g);
     const cloth=cloths[spot.clothIndex];
-    make(simpleBodyGeo,cloth,g,0,1.02,0);
+    make(robeGeo,cloth,g,0,0,0);
+    make(hemGeo,goldTrim,g,0,.09,0).rotation.x=Math.PI/2;
     make(neckGeo,skin,g,0,1.91,0);
+    make(beltGeo,beltMat,g,0,1.16,0).rotation.x=Math.PI/2;
+    make(new THREE.BoxGeometry(.14,.14,.06),goldTrim,g,0,1.16,.31);
     const face=createExpressiveFace(g,{
-      front:-1,quality:detailed?'hero':isMobile?'medium':'high',
+      front:-1,quality:detailed||(isMobile&&spot.district===0)?'hero':'high',
       skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][(spot.district*6+spot.clothIndex)%4],
       hairTone:[0x211711,0x30231c,0x493326][spot.clothIndex%3],
-      seed:spot.phase,beard:spot.district===1?'short':spot.clothIndex%3===0?'moustache':'none'
+      seed:spot.phase,beard:spot.district===1?'short':spot.clothIndex%3===0?'moustache':'none',renderer
     });
     face.group.position.set(0,2.16,0);
     const head=face.group;
-    make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.52,0);
+    make(hatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.52,0);
     const apron=make(sashGeo,goldTrim,g,.08,1.1,-.34);apron.scale.set(.7,.92,.16);apron.rotation.z=-.12;
+    const shoulderDrape=make(new THREE.BoxGeometry(.86,.2,.52),cloth,g,0,1.55,-.03);shoulderDrape.rotation.z=.035;
     const arms=[];
     for(const side of[-1,1]) {
       const pivot=new THREE.Group();pivot.position.set(side*.48,1.43,0);g.add(pivot);
@@ -861,7 +949,7 @@ export function createLivingWorld(scene, renderer) {
         front:-1,quality:'high',
         skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][i%4],
         hairTone:[0x211711,0x30231c,0x493326,0x59402e][i%4],
-        seed:i+2,beard:i%5===0?'full':i%3===0?'moustache':'none'
+        seed:i+2,beard:i%5===0?'full':i%3===0?'moustache':'none',renderer
       });
       face.group.position.set(0,2.13,0);head=face.group;
       make(robeGeo,cloth,g,0,0,0);
@@ -1029,6 +1117,12 @@ export function createLivingWorld(scene, renderer) {
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
     detailedVendorCount:vendors.filter(v=>v.detailed).length,
     vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length,
+    bazaarCount:bazaarFootprints.length,
+    bazaarTownViolations:bazaarFootprints.filter(f=>f.cx-f.hx< -43||f.cx+f.hx>43||f.cz-f.hz< -47||f.cz+f.hz>37).length,
+    bazaarPalaceOverlaps:bazaarFootprints.filter(f=>rectOverlap({minX:f.cx-f.hx,maxX:f.cx+f.hx,minZ:f.cz-f.hz,maxZ:f.cz+f.hz},palaceRect)).length,
+    bazaarRiverViolations:bazaarFootprints.filter(f=>f.minRiverClearance<7.5).length,
+    bazaarMinRiverClearance:Math.min(...bazaarFootprints.map(f=>f.minRiverClearance)),
+    bazaarFootprints,
     spawnFailures:crowdSpawnFailures,
     get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},
     get movingCrowdCount(){return citizens.filter(c=>c.travelled>.05).length;},
