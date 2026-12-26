@@ -12,10 +12,13 @@ require(world.count("{name:'") == 18, "expected 18 named city-world shops")
 require("shopLabel(shopCatalog[district*6+i].name)" in world, "every city-world shop must display its Persian name")
 require("addShopStock(quarter,x,z,shopCatalog[district*6+i].kind)" in world, "every city-world shop must display trade-specific stock")
 require("const isCrowdBlocked=" in world and "if(isCrowdBlocked(x,z))" in world, "city citizens must avoid registered obstacles")
-require("g.position.set(0,0,58)" in city, "public market must be outside palace enclosure")
+require("g.position.set(-28,0,-30)" in city, "public market must be inside city walls but outside palace court")
+require("addPedestrianObstacle(-28+x,-30+z,2.75,2.45,6)" in city,
+        "market stall collision bounds must use relocated world coordinates")
 for name in ("نان سنگک", "پارچه و دیبا", "زرگری", "سفال و کوزه", "ادویه‌فروشی", "میوه و خشکبار"):
     require(name in city, "missing town-market sign: " + name)
-require("pedestrianBlocked(px,pz,.42)" in city, "pedestrians must test their next position")
+require("pedestrianBlocked(px+ox,pz+oz,.42)" in city,
+        "pedestrian collision must account for parent-group world offsets")
 require("addPedestrianObstacle" in city and "pedestrianObstacles.forEach" in city, "player collision must include registered structures")
 require("x+.48>b[0]&&x-.48<b[1]" in city and "z+.48>b[2]&&z-.48<b[3]" in city,
         "avatar collision must account for body radius on both axes")
