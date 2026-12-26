@@ -55,8 +55,9 @@ jobs:
           T=node_modules/three
           mkdir -p www/lib/jsm
           cp $T/build/three.module.js www/lib/
-          cp -r $T/examples/jsm/controls $T/examples/jsm/postprocessing $T/examples/jsm/shaders www/lib/jsm/
+          cp -r $T/examples/jsm/controls $T/examples/jsm/postprocessing $T/examples/jsm/shaders $T/examples/jsm/loaders www/lib/jsm/
           test -f www/lib/jsm/postprocessing/UnrealBloomPass.js
+          test -f www/lib/jsm/loaders/RGBELoader.js
       - name: Show version in the app
         run: |
           V=$(echo "${{ github.run_number }}" | sed 'y/0123456789/۰۱۲۳۴۵۶۷۸۹/')
