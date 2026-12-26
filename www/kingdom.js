@@ -15,9 +15,27 @@ const RANDOMS={rain:['باران','کشتزار سیراب می‌شود','با�
   trade:['کاروان رهگذر','شترها از کنار شهر می‌گذرند','کاروانی آمده. فقط نگاه کن، دست در جیب نکن.'],
   stars:['شب شهاب‌باران','ستاره‌ها می‌ریزند','امشب شهاب می‌بارد. آرزو کن... نه، گوشیِ تازه آرزو نیست.']};
 const SHOT='daftar-city-shot';
+/* غنیمت‌های صندوق: [کلید، نام] */
+const PRIZES=[['peacock','طاووسِ باغ'],['elephant','فیلِ جنگی'],['goldtree','درختِ زرین'],['fountain','فوارهٔ مرمر'],['horse','اسبِ سپیدِ شاهی'],['winged','گاوِ بالدار'],['kites','بادبادک‌های رنگی'],['pavilion','خیمهٔ ابریشمی'],['comet','ستارهٔ دنباله‌دار']];
+/* فرمان‌ها: چالشِ هفت‌روزه‌ای که رعیت پیشنهاد می‌کند */
+const QCATS=[['کافه و رستوران','آهنگر','سپر',.5],['تفریح','نقاش','پرده',.5],['پوشاک','خیاط','ردا',.5],['حمل‌ونقل','درشکه‌چی','ارابه',.75],['خوراک','نانوا','تنور',.75]];
+const spentIn=(cat,from,to)=>sum(state.tx.filter(t=>t.type==='out'&&t.cat===cat&&t.date>=from&&t.date<=to).map(t=>t.amount));
+function offerQuest(canSpend){const now=today(),L=[];
+  for(const[cat,,,k]of QCATS){const s=spentIn(cat,dayAfter(now,-28),dayAfter(now,-1));const limit=Math.round(s/4*k/10000)*10000;if(limit>0)L.push({kind:'cap',cat,limit,start:now})}
+  if(canSpend)L.push({kind:'within',cat:'',limit:5,start:now});L.push({kind:'record',cat:'',limit:5,start:now});
+  return L[hashOf(now)%L.length]}
+function questInfo(q,verdict,zero){const now=today(),end=dayAfter(q.start,6);let have=0,status='active',doneOn=end;
+  if(q.kind==='cap'){have=spentIn(q.cat,q.start,end);status=have>q.limit?'lost':now>end?'won':'active'}
+  else{for(let d=q.start;d<=end&&d<=now;d=dayAfter(d)){const ok=q.kind==='within'?verdict[d]:d<now&&(zero[d]||state.tx.some(t=>t.date===d))||d===now&&state.tx.some(t=>t.date===d);
+      if(ok&&++have===q.limit)doneOn=d}
+    status=have>=q.limit?'won':now>end?'lost':'active'}
+  const who=q.kind==='cap'?QCATS.find(c=>c[0]===q.cat):null;
+  return{...q,end,doneOn,have,status,reward:q.kind==='within'?3:2,
+    name:who?`${who[1]}: «${q.cat}» این هفته حداکثر ${num(q.limit)} تومان؛ در عوض برایت ${who[2]} می‌سازم.`:q.kind==='within'?'سردار: از این هفت روز، پنج روز در سهمت بمان تا سپاه روحیه بگیرد.':'کاتبِ شهر: از این هفت روز، پنج روزش را ثبت کن (یا بگو خرجی نداشتی).',
+    left:daysTo(end)+1}}
 const dayAfter=(d,n=1)=>{const x=fromIso(d);x.setDate(x.getDate()+n);return iso(x)};
 const hasMoney=()=>state.tx.length>0||state.accounts.some(a=>a.opening);
-const newCity=()=>({start:today(),per:{},zero:{},seen:0,bday:''});
+const newCity=()=>({start:today(),per:{},zero:{},seen:0,bday:'',quests:[],skip:'',opened:0});
 const hashOf=s=>[...s].reduce((x,c)=>(x*31+c.charCodeAt(0))>>>0,7);
 function flexSpent(){const use=new Set(state.accounts.filter(a=>!a.save).map(a=>a.id)),linked=new Set([...state.loans.flatMap(l=>Object.values(l.paid)),...state.plans.flatMap(p=>Object.values(p.done))]),r={};
   for(const t of state.tx)if(t.type==='out'&&use.has(t.acc)&&!linked.has(t.id)&&t.cat!=='خانه و اجاره'&&t.cat!=='قسط وام')r[t.date]=(r[t.date]||0)+t.amount;return r}
@@ -42,8 +60,14 @@ function cityData(){const now=today(),j=jal(now),hour=new Date().getHours(),own=
   const byId=new Map(state.tx.map(t=>[t.id,t])),finished=[],pays=[];
   for(const l of state.loans){const mine=Object.values(l.paid).map(id=>byId.get(id)).filter(t=>t&&t.date>=c.start);mine.forEach(t=>pays.push({date:t.date,name:l.name}));
     if(mine.length&&!loanInfo(l).next)finished.push({name:l.name,date:mine.map(t=>t.date).sort().pop()})}
-  const stones=good+pays.length*2+finished.length*4;let built=0,have=stones;const builtOn=[];
-  while(built<STAGES.length&&have>=STAGES[built][1])have-=STAGES[built++][1];
+  const quests=(c.quests||[]).map(q=>questInfo(q,verdict,c.zero)),won=quests.filter(q=>q.status==='won');
+  const gains=[...Object.entries(verdict).filter(v=>v[1]).map(v=>[v[0],1]),...pays.map(p=>[p.date,2]),...finished.map(f=>[f.date,4]),...won.map(q=>[q.doneOn,q.reward])].sort((a,b)=>a[0].localeCompare(b[0]));
+  let stones=0,built=0,have=0;const history=[];
+  for(const[date,n]of gains){stones+=n;have+=n;while(built<STAGES.length&&have>=STAGES[built][1]){have-=STAGES[built][1];history.push({name:STAGES[built++][0],date})}}
+  const last=quests[quests.length-1],quest=last&&last.status==='active'?last:null,result=last&&!quest&&daysTo(last.status==='won'?last.doneOn:last.end)>=-3?last:null;
+  const offer=own&&hasMoney()&&!quest&&!(c.skip&&daysTo(c.skip)>-7)&&!(last&&daysTo(last.start)>-1)?offerQuest(canSpend):null;
+  const earned=own&&hasMoney()?Math.min(PRIZES.length,1+Math.floor(good/7)+won.length+finished.length):0,opened=Math.min(c.opened||0,PRIZES.length);
+  const order=PRIZES.map(p=>p[0]).sort((a,b)=>hashOf(c.start+a)-hashOf(c.start+b)),prizes=order.slice(0,opened),chests=Math.max(0,earned-opened);
   const y=dayAfter(now,-1),yy=dayAfter(now,-2),over=canSpend&&a.spent>a.per;
   let streak=0;for(let d=y;verdict[d];d=dayAfter(d,-1))streak++;
   let badRun=over?1:0;for(let d=y;verdict[d]===false;d=dayAfter(d,-1))badRun++;
@@ -52,7 +76,7 @@ function cityData(){const now=today(),j=jal(now),hour=new Date().getHours(),own=
   /* دیو تنها با یک روزِ بد؛ از دو روز پشت هم لشکر می‌آورد */
   let demon=0;if(over){const k=(a.spent-a.per)/Math.max(a.per,1);demon=!a.per?2:k<.5?1:k<1.5?2:3}else if(badRun)demon=1;
   const army=badRun>=2?Math.min(5,badRun):0,creditors=Math.min(4,overdue.length),dragon=built>0?priceJump():'',bandits=built>0&&canSpend&&j.d>=25&&(a.pool<=0||a.cash<a.due);
-  const attack=army*2+creditors*2+(dragon?3:0)+(bandits?3:0),defense=(built>=7?4:Math.floor(built/3))+Math.min(4,pays.length)+Math.min(4,treasure)+Math.min(4,streak);
+  const attack=army*2+creditors*2+(dragon?3:0)+(bandits?3:0),defense=(built>=7?4:Math.floor(built/3))+Math.min(4,pays.length)+Math.min(4,treasure)+Math.min(4,streak)+Math.min(3,won.length);
   const battle=attack?(defense>=attack?'won':'hurt'):'';
   const salary=state.tx.some(t=>t.date===now&&t.type==='in'&&t.cat==='حقوق');
   const bd=c.bday===j.m+'-'+j.d;
@@ -60,12 +84,17 @@ function cityData(){const now=today(),j=jal(now),hour=new Date().getHours(),own=
     demon,army,creditors,dragon,bandits,attack,defense,battle,famine:badRun>=3&&treasure<2,over,fled:!demon&&verdict[y]===true&&verdict[yy]===false,
     good1:verdict[y]===true,bad1:verdict[y]===false,streak,badRun,overdue,soon,guards:Math.min(8,pays.length),finished:finished.slice(0,5).map(f=>f.name),
     ambassador:finished.some(f=>daysTo(f.date)>=-7),wizard:j.d>=25&&built>0,caravan:salary,birthday:bd,festival:festivalOf(now,hour),season:seasonOf(j.m),random:randomOf(now),
+    history,quest,offer:offer&&questInfo(offer,verdict,c.zero),result,prizes,chests,order,questsWon:won.length,
     treasure,saved,ask:own&&y>=c.start&&Object.keys(c.per).some(k=>k<=y)&&!dates.has(y)&&!c.zero[y],a,canSpend,seen:c.seen||0,verdict,pays,finishedAll:finished}}
 
 /* حرف‌های دبیر */
 function dabirLines(d){const h=hashOf(today()),pick=l=>l[h%l.length],L=[],add=(t,act)=>L.push({t,act});
   if(!d.own)return[{t:'سرورم، این است امپراتوریِ شما: یک چادر پاره و مقداری باد. فعلاً مگس‌ها رعیت‌اند. اولین خرج یا واریزت را ثبت کن تا تاریخ شروع شود.',act:[['ثبت می‌کنم','quick']]}];
   if(d.ask)add('سرورم، دیروز هیچ ننوشتی. یا زاهد شده‌ای، یا یادت رفته. کدام؟',[['خرجی نداشتم','zero'],['یادم رفت، ثبت می‌کنم','quick']]);
+  if(d.chests)add(`سرورم، ${d.chests>1?num(d.chests)+' صندوق گنج':'یک صندوق گنج'} کنارِ من است. من باز نکردم. فقط کمی تکانش دادم.`,[['باز کن','chest']]);
+  if(d.offer)add(`فرمانی لازم است. ${d.offer.name} جایزه: ${num(d.offer.reward)} سنگ و یک صندوق.`,[['قبول می‌کنم','accept'],['این هفته نه','decline']]);
+  if(d.result)add(d.result.status==='won'?`فرمان انجام شد! ${num(d.result.reward)} سنگ و یک صندوق رسید. رعیت دارند برایت کف می‌زنند، بلند.`:'فرمانِ این بار نشد. رعیت گفتند «اشکالی ندارد»، با همان لحنی که یعنی دارد.');
+  if(d.quest)add(`فرمانِ جاری: ${d.quest.name} ${d.quest.kind==='cap'?`تا حالا ${num(d.quest.have)} خرج شده`:`${num(d.quest.have)} از ${num(d.quest.limit)}`} · ${num(d.quest.left)} روز مانده.`);
   if(d.army)add(`خبر بد: دیو ولخرجی با لشکرش آمده! ${num(d.badRun)} روز پشت هم از سهم گذشتی و او هر روز سرباز گرفت.`);
   else if(d.over)add(pick(['دیو ولخرجی بوی کارتت را شنیده و پشت دروازه است! امروز دیگر دست در جیب نکن.','از سهمت گذشتی. دیو دارد برای خودش چای می‌ریزد. پررویش نکن!','من چیزی نمی‌گویم... فقط آن شاخ‌دار مهمانِ خرجِ امروزت است.'])+` (${num(d.a.spent-d.a.per)} تومان بیشتر)`);
   else if(d.bad1)add('دیو از دیروز اینجا جا خوش کرده. امروز در سهمت بمانی، فردا با لنگه‌کفش بیرونش می‌کنم.');
@@ -94,6 +123,7 @@ function dabirLines(d){const h=hashOf(today()),pick=l=>l[h%l.length],L=[],add=(t
 function chronicle(d){const E=[];
   for(const[date,ok]of Object.entries(d.verdict))E.push({date,t:ok?['سرورم در سهم ماند. ملت هورا کشیدند.','روزی آرام. یک سنگ بر دیوار.','خرج به‌اندازه. دبیر از حال رفت.'][hashOf(date)%3]:['سرورم از سهم گذشت. دیو کف زد.','خزانه آه کشید.','ولخرجیِ شاهانه. ملت در سوگ.'][hashOf(date)%3]});
   d.pays.forEach(p=>E.push({date:p.date,t:`قسط «${p.name}» پرداخت شد. یک نگهبان به سپاه پیوست.`}));
+  d.history.forEach(h=>E.push({date:h.date,t:`«${h.name}» ساخته شد.`}));
   d.finishedAll.forEach(f=>E.push({date:f.date,t:`وام «${f.name}» تمام شد! تندیسی زرین برپا کردند.`}));
   E.push({date:d.start,t:'آغاز تاریخ: یک برهوت، یک چادر و یک دبیرِ بی‌حقوق.'});
   return E.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10)}
@@ -109,7 +139,7 @@ async function shareStone(){const k=inscription(cityData()),text=`🏛️ ${k.he
 /* کارت خانه و دیوان شهر */
 function cityCard(){const d=cityData(),line=dabirLines(d)[0].t;let shot='';try{shot=localStorage.getItem(SHOT)||''}catch{}
   if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(shot))shot='';
-  const alarm=d.army?'لشکر دیو حمله کرده!':d.creditors?'طلبکاران پشت دیوار!':d.dragon?'اژدهای گرانی!':d.bandits?'راهزنان!':d.demon?'دیو پشت دروازه است!':d.festival?FESTIVALS[d.festival][0]:'';
+  const alarm=d.chests?'صندوق گنج منتظر است!':d.offer?'رعیت فرمان می‌خواهند':d.army?'لشکر دیو حمله کرده!':d.creditors?'طلبکاران پشت دیوار!':d.dragon?'اژدهای گرانی!':d.bandits?'راهزنان!':d.demon?'دیو پشت دروازه است!':d.festival?FESTIVALS[d.festival][0]:'';
   return`<section class="citycard"><button class="cityshot" data-act="city"${shot&&d.own?` style="background-image:url(${shot})"`:''}><span><b>سرزمین من</b>${d.title} · ${num(d.built)} از ${num(STAGES.length)} بنا</span>${alarm?`<em>${alarm}</em>`:''}<i>ورود به سرزمین</i></button>
   ${d.next?`<div class="bar"><i style="width:${d.have/d.need*100}%"></i></div><span class="muted">تا «${d.next}»: ${num(d.need-d.have)} سنگ</span>`:''}
   <div class="citysay">${DABIR}<p>${esc(line)}</p></div>
@@ -121,19 +151,22 @@ function guideView(){const d=cityData(),k=inscription(d),bd=(state.city?.bday||'
   <section class="card"><h2>تاریخ‌نامه</h2>${chronicle(d).map(e=>`<div class="grow2"><b>${dayLabel(e.date)}</b><span>${esc(e.t)}</span></div>`).join('')}</section>
   <section class="card"><h2>شهر چطور رشد می‌کند؟</h2>${table([['روزِ خوب','در «سهم امروز» بمان: یک سنگ. روز بعد روی شهر می‌نشیند.'],['پرداخت قسط','در «وام‌هام» ثبتش کن: دو سنگ و یک نگهبان.'],['تمام کردن وام','چهار سنگ، تندیس زرین و سفیر همسایه.'],['پس‌انداز','حسابِ «پس‌انداز» خزانه را پر می‌کند و دفاع را بالا می‌برد.'],['روزِ بی‌خرج','اگر هیچ ثبت نکنی سنگ نمی‌آید. فردایش به دبیر بگو «خرجی نداشتم».']])}</section>
   <section class="card"><h2>بناها</h2>${STAGES.map((s,i)=>`<div class="grow2 ${i<d.built?'done':''}"><b>${i<d.built?'✓ ':''}${s[0]}</b><span class="muted">${num(s[1])} سنگ${i===d.built?` · ${num(d.have)} تا رسیده`:''}</span></div>`).join('')}<p class="muted" style="margin-top:8px">لقب‌ها: ${TITLES.map(t=>t[1]).join(' ← ')}</p></section>
+  <section class="card"><h2>فرمانروایی</h2><p class="muted">رعیت گاهی یک چالشِ هفت‌روزه پیشنهاد می‌کنند؛ مثلاً سقفِ خرجِ کافه. دبیر در سرزمین می‌پرسد «قبول می‌کنی؟».</p>${table([['اگر انجام شود','۲ یا ۳ سنگ، یک صندوق گنج و دفاعِ بیشتر'],['اگر نشود','چیزی خراب نمی‌شود؛ فقط جایزه نمی‌گیری'],['اگر بگویی نه','یک هفته بعد دوباره می‌پرسد']])}${d.quest?`<p class="note" style="margin-top:8px">فرمانِ جاری: ${esc(d.quest.name)} (${num(d.quest.left)} روز مانده)</p>`:''}</section>
+  <section class="card"><h2>صندوق گنج و غنیمت‌ها</h2><p class="muted">یک صندوقِ خوش‌آمد، بعد هر ۷ روزِ خوب، هر فرمانِ موفق و هر وامِ تمام‌شده یک صندوق. برای باز کردن، وارد سرزمین شو.</p>${PRIZES.map(([k,n])=>`<div class="grow2 ${d.prizes.includes(k)?'done':''}"><b>${d.prizes.includes(k)?'✓ '+n:'؟ هنوز پیدا نشده'}</b></div>`).join('')}</section>
+  <section class="card"><h2>فیلم و قدم زدن</h2>${table([['🎬 فیلم تاریخ','دکمه‌اش داخل سرزمین است. شهر از برهوت تا امروز دوباره ساخته می‌شود و دبیر تعریف می‌کند.'],['🚶 قدم زدن','داخل سرزمین راه برو: دایرهٔ پایین برای حرکت، کشیدنِ انگشت برای نگاه کردن. نزدیک مردم شوی می‌توانی با آن‌ها حرف بزنی.']])}<p class="muted">برای امتحانِ همین حالا، پایینِ صفحه «امپراتوری کامل» را بزن.</p></section>
   <section class="card"><h2>دشمن‌ها</h2>${table([['دیو ولخرجی','یک روز از سهم بگذری پیدایش می‌شود. روزِ خوب که بیاید، فرار می‌کند.'],['لشکر دیو','دو روز بد پشت هم یا بیشتر.'],['سپاه طلبکاران','قسط یا پرداختِ عقب‌افتاده.'],['اژدهای گرانی','دلار، طلا یا تتر در یک روز ۳٪ یا بیشتر بالا برود.'],['راهزنان','از ۲۵ ماه به بعد، اگر موجودی به پرداخت‌ها نرسد.'],['قحطی','سه روز بد پشت هم و خزانهٔ خالی.']])}
     <p class="muted" style="margin-top:8px">دفاع تو از دیوار، قسط‌های داده‌شده، پس‌انداز و روزهای خوبِ پشت هم ساخته می‌شود. اگر ببازی دیوار ترک برمی‌دارد ولی هیچ بنایی نابود نمی‌شود.</p></section>
   <section class="card"><h2>مناسبت‌ها و اتفاق‌ها</h2>${table(Object.values(FESTIVALS).map(f=>[f[0]+' · '+f[1],f[2]]))}${table([['فصل‌ها','بهار شکوفه، تابستان آفتاب، پاییز برگ‌ریزان، زمستان برف'],['روزِ حقوق','وقتی واریزی با دستهٔ «حقوق» ثبت کنی، کاروان می‌رسد'],['جادوگرِ تخفیف','از ۲۵ هر ماه پرسه می‌زند'],...Object.values(RANDOMS).map(r=>[r[0],r[1]+' (تصادفی)'])])}</section>
   <section class="card"><h2>روز تولدت</h2><p class="muted">آن روز سرزمین چراغانی می‌شود.</p><div class="date" style="grid-template-columns:1fr 1.5fr"><select id="bdd" aria-label="روز"><option value="0">روز</option>${[...Array(31)].map((_,i)=>`<option value="${i+1}"${bd[1]===i+1?' selected':''}>${num(i+1)}</option>`).join('')}</select><select id="bdm" aria-label="ماه"><option value="0">ماه</option>${MONTHS.map((m,i)=>`<option value="${i+1}"${bd[0]===i+1?' selected':''}>${m}</option>`).join('')}</select></div></section>
-  <section class="card"><h2>تماشای آینده</h2><p class="muted">فقط نمایش است و چیزی در دفترت عوض نمی‌شود.</p><div class="chips" style="flex-wrap:wrap">${[['start','برهوتِ روز اول'],['village','روستا'],['empire','امپراتوری کامل'],['war','جنگ'],['yalda','یلدا'],['nowruz','نوروز'],['winter','زمستان']].map(([v,l])=>`<button data-act="preview" data-v="${v}">${l}</button>`).join('')}</div></section>`}
+  <section class="card"><h2>تماشای آینده</h2><p class="muted">فقط نمایش است و چیزی در دفترت عوض نمی‌شود.</p><div class="chips" style="flex-wrap:wrap">${[['start','برهوتِ روز اول'],['village','روستا'],['empire','امپراتوری کامل'],['war','جنگ'],['loot','همهٔ غنیمت‌ها'],['yalda','یلدا'],['nowruz','نوروز'],['winter','زمستان']].map(([v,l])=>`<button data-act="preview" data-v="${v}">${l}</button>`).join('')}</div></section>`}
 
-function previewData(kind){const base={own:true,built:12,have:0,need:0,next:'',title:'شاهنشاه',pop:900,demon:0,army:0,creditors:0,dragon:'',bandits:false,battle:'',famine:false,fled:false,overdue:[],guards:6,finished:['۱','۲'],treasure:6,seen:12,ambassador:false,wizard:false,caravan:false,birthday:false,festival:'',season:'summer',random:'',night:false,dusk:false};
+function previewData(kind){const base={history:STAGES.map((s,i)=>({name:s[0],date:dayAfter(today(),i*4)})),prizes:[],chests:0,own:true,built:12,have:0,need:0,next:'',title:'شاهنشاه',pop:900,demon:0,army:0,creditors:0,dragon:'',bandits:false,battle:'',famine:false,fled:false,overdue:[],guards:6,finished:['۱','۲'],treasure:6,seen:12,ambassador:false,wizard:false,caravan:false,birthday:false,festival:'',season:'summer',random:'',night:false,dusk:false};
   const P={start:{built:0,have:0,need:1,next:STAGES[0][0],title:TITLES[0][1],pop:1,guards:0,finished:[],treasure:0,seen:0},
     village:{built:3,have:1,need:3,next:STAGES[3][0],title:'دهخدا',pop:150,guards:1,finished:[],treasure:1,seen:0,season:'spring',caravan:true},
     empire:{seen:0,caravan:true,ambassador:true},war:{demon:3,army:5,creditors:3,dragon:'دلار',bandits:true,battle:'hurt',dusk:true,season:'autumn'},
-    yalda:{festival:'yalda',night:true,season:'autumn'},nowruz:{festival:'nowruz',season:'spring',birthday:true},winter:{season:'winter',wizard:true}};
-  const say={start:'روز اول: برهوت، باد و من. همه‌چیز از همین‌جا شروع می‌شود.',village:'چاه داریم، گندم داریم، غرغرِ رعیت هم داریم.',empire:'این می‌تواند مالِ تو باشد. حدود دو ماه روزِ خوب و قسطِ سر وقت لازم دارد.',war:'اگر چند روز ولخرجی کنی و قسط عقب بیفتد، این شکلی می‌شود. تماشایش کن و نگذار.',yalda:FESTIVALS.yalda[3],nowruz:FESTIVALS.nowruz[3],winter:'زمستان است. جادوگرِ تخفیف هم سرما را بهانه کرده.'};
-  return{...base,...P[kind],preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
+    loot:{prizes:PRIZES.map(p=>p[0])},yalda:{festival:'yalda',night:true,season:'autumn'},nowruz:{festival:'nowruz',season:'spring',birthday:true},winter:{season:'winter',wizard:true}};
+  const say={loot:'همهٔ غنیمت‌ها یک‌جا. در بازیِ خودت یکی‌یکی از صندوق درمی‌آیند.',start:'روز اول: برهوت، باد و من. همه‌چیز از همین‌جا شروع می‌شود.',village:'چاه داریم، گندم داریم، غرغرِ رعیت هم داریم.',empire:'این می‌تواند مالِ تو باشد. حدود دو ماه روزِ خوب و قسطِ سر وقت لازم دارد.',war:'اگر چند روز ولخرجی کنی و قسط عقب بیفتد، این شکلی می‌شود. تماشایش کن و نگذار.',yalda:FESTIVALS.yalda[3],nowruz:FESTIVALS.nowruz[3],winter:'زمستان است. جادوگرِ تخفیف هم سرما را بهانه کرده.'};
+  const x={...base,...P[kind]};x.history=x.history.slice(0,x.built);return{...x,preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
 
 let cityBox=null,cityPreview='';
 function openCity(kind){if(cityBox)return;cityPreview=kind||'';cityBox=document.createElement('div');cityBox.className='cityview';
@@ -141,7 +174,7 @@ function openCity(kind){if(cityBox)return;cityPreview=kind||'';cityBox=document.
 function closeCity(){if(!cityBox)return;cityBox.remove();cityBox=null;behind(!!$('#lock'));render()}
 const cityWin=()=>cityBox?.querySelector('iframe').contentWindow;
 function sceneData(){if(cityPreview)return previewData(cityPreview);const d=cityData(),s={};
-  for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','seen','ambassador','wizard','caravan','birthday','festival','season','random'])s[k]=d[k];
+  for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','seen','ambassador','wizard','caravan','birthday','festival','season','random','history','prizes','chests'])s[k]=d[k];
   return{...s,night:sky()==='night',dusk:sky()==='dusk'||sky()==='dawn',lines:dabirLines(d)}}
 function sendCity(){cityWin()?.postMessage({type:'city',...sceneData()},'*')}
 addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return;const m=e.data;
@@ -151,6 +184,10 @@ addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return
   else if(m.type==='shown'){if(state.city&&!demo){const b=cityData().built;if(state.city.seen!==b){state.city.seen=b;save()}}}
   else if(m.type==='shot'){try{if(typeof m.img==='string'&&m.img.length<400000)localStorage.setItem(SHOT,m.img)}catch{}}
   else if(m.type==='zero'){if(state.city&&!demo){state.city.zero[dayAfter(today(),-1)]=1;save();sendCity()}}
+  else if(m.type==='accept'||m.type==='decline'){const d=cityData();if(state.city&&!demo&&d.offer){const{kind,cat,limit,start}=d.offer;
+      if(m.type==='accept')state.city.quests=[...state.city.quests,{kind,cat,limit,start}].slice(-60);else state.city.skip=today();save();sendCity()}}
+  else if(m.type==='chest'){const d=cityData();if(state.city&&!demo&&d.chests){const key=d.order[d.prizes.length];state.city.opened=d.prizes.length+1;save();
+      const s=sceneData();s.lines=[{t:`از صندوق درآمد: ${PRIZES.find(p=>p[0]===key)[1]}! برو ببین کجا گذاشتمش.`},...s.lines];s.won=key;cityWin()?.postMessage({type:'city',...s},'*')}}
   else if(m.type==='quick'||m.type==='ask'||m.type==='guide'){closeCity();tab=m.type==='ask'?'ai':m.type==='guide'?'guide':'home';render();scrollTo(0,0);if(m.type==='quick')$('#quick')?.focus()}});
 document.addEventListener('change',e=>{if(e.target.id!=='bdd'&&e.target.id!=='bdm')return;const d=+$('#bdd').value,m=+$('#bdm').value;if(!d||!m)return;
   if(!ready||demo)return toast('اول یک تراکنش ثبت کن تا سرزمینت ساخته شود.');cityData();state.city.bday=m+'-'+d;save();toast('تولدت ثبت شد.')});

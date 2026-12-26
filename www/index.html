@@ -230,7 +230,9 @@ function clean(o){
   if(!o||!Array.isArray(o.tx)||!L(o.accounts).length)throw new Error('bad');
   const S=v=>String(v??'').slice(0,200),N=v=>Number.isFinite(+v)?+v:0,D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:today();
   const M2=(v,f)=>Object.fromEntries(Object.entries(v||{}).filter(([k])=>/^\d{4}-\d\d-\d\d$/.test(k)).slice(-1500).map(([k,x])=>[k,f(x)]));
-  const city=o.city&&/^\d{4}-\d\d-\d\d$/.test(o.city.start)?{start:o.city.start,per:M2(o.city.per,x=>Math.max(0,N(x))),zero:M2(o.city.zero,()=>1),bday:/^([1-9]|1[0-2])-([1-9]|[12]\d|3[01])$/.test(o.city.bday)?o.city.bday:'',seen:Math.max(0,Math.min(12,Math.round(N(o.city.seen))))}:null;
+  const city=o.city&&/^\d{4}-\d\d-\d\d$/.test(o.city.start)?{start:o.city.start,per:M2(o.city.per,x=>Math.max(0,N(x))),zero:M2(o.city.zero,()=>1),bday:/^([1-9]|1[0-2])-([1-9]|[12]\d|3[01])$/.test(o.city.bday)?o.city.bday:'',seen:Math.max(0,Math.min(12,Math.round(N(o.city.seen)))),
+    quests:L(o.city.quests).filter(q=>['cap','within','record'].includes(q.kind)&&/^\d{4}-\d\d-\d\d$/.test(q.start)&&(q.kind!=='cap'||CATS.out.includes(q.cat))).slice(-60).map(q=>({kind:q.kind,cat:q.kind==='cap'?q.cat:'',limit:Math.max(1,N(q.limit)),start:q.start})),
+    skip:/^\d{4}-\d\d-\d\d$/.test(o.city.skip)?o.city.skip:'',opened:Math.max(0,Math.min(9,Math.round(N(o.city.opened))))}:null;
   return{city,accounts:L(o.accounts).map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening),save:a.save?'1':''})),
     presets:L(o.presets).map(p=>({id:S(p.id),title:S(p.title),amount:N(p.amount),cat:S(p.cat)})),
     debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done,tx:S(d.tx),stx:S(d.stx)})),

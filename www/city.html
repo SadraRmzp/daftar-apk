@@ -23,11 +23,22 @@ button{font:700 13px Vazirmatn,Tahoma;border-radius:12px;padding:8px 6px;cursor:
 .row{display:flex;justify-content:space-between;gap:8px;font-size:12px}
 .bar{height:7px;border-radius:8px;background:#3b2f55;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(270deg,#ffd778,#e08a3c)}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#14122b;text-align:center;padding:20px;font-size:14px}
+#tools{position:fixed;top:64px;right:10px;display:flex;flex-direction:column;gap:8px}#tools button{flex:none;padding:8px 12px;background:#1c1533dd}
+.mode{display:none}body.film .bottom,body.film #tools,body.walk .bottom,body.walk #tools,body.walk .top{display:none}
+body.film #filmui{display:block}body.walk #walkui{display:block}
+#filmui{position:fixed;bottom:16px;left:12px;right:12px;max-width:500px;margin:auto;text-align:center}#cap{font:400 22px/1.7 Lalezar,Vazirmatn;color:#ffe2a3;text-shadow:0 2px 10px #000;margin-bottom:10px}
+#pad{position:fixed;left:22px;bottom:30px;width:120px;height:120px;border-radius:50%;background:#1c153388;border:2px solid #e9b949aa;touch-action:none}
+#nub{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:linear-gradient(#ffd778,#e2a53f)}
+#leave{position:fixed;top:14px;left:10px;flex:none;padding:8px 14px}#hi{position:fixed;right:16px;bottom:48px;padding:14px 18px;background:linear-gradient(#ffd778,#e2a53f);color:#2a1a10;display:none}
+#bubble{position:fixed;top:64px;left:12px;right:12px;max-width:480px;margin:auto;background:#1c1533ee;border:2px solid #e9b949;border-radius:16px;padding:10px 14px;font-size:14px;display:none}
 </style>
 </head>
 <body>
 <div id="load">سرزمین دارد بیدار می‌شود…</div>
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
+<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button></div>
+<div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
+<div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button></div>
 <div class="bottom">
   <div id="talk" role="status" aria-live="polite"><div id="who"><span>دبیر</span><small id="more"></small></div><div id="line"></div><div id="acts"></div></div>
   <div class="panel"><div class="row"><b id="next"></b><span id="count"></span></div><div class="bar"><i id="fill"></i></div></div>
@@ -275,13 +286,13 @@ function talk(){const L=info.lines,n=lineAt%L.length,l=L[n];$('#line').textConte
 function nextLine(){if(!info)return;lineAt++;talk();scribe.hop=0}
 $('#talk').onclick=nextLine;
 function apply(d){info=d;lineAt=0;
-  if(started){hud(d);talk();return}
+  if(started){if(d.won){addPrize(d.won,true);fw=8}syncChest();hud(d);talk();return}
   started=true;nightT=d.night?1:d.dusk?.45:0;
   const fresh=Math.min(d.seen,d.built);
   for(let i=0;i<d.built;i++)if(i<fresh)stages[i].g.visible=true;else drop(stages[i].g);
   if(d.next)scaffold(d.built,d.have);
   events(d);if(d.creditors)for(const f of flags.slice(0,6))f.position.y-=1.8;
-  light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*')}
+  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*')}
 addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='city')apply(e.data)});
 
 /* دوربین: اول پیش دبیر، بعد کل سرزمین. سرزمین که بزرگ شود، دوربین عقب‌تر می‌رود */
@@ -303,8 +314,8 @@ const clock=new THREE.Clock();let fwT=0;
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;skyU.time.value=t;
   for(let i=anim.length;i--;){const a=anim[i];a.t+=dt*1.3;if(a.t<0)continue;a.o.visible=true;const k=Math.min(a.t,1),e=k<.75?(k/.75)**2:1-Math.sin((k-.75)/.25*Math.PI)*.012;a.o.position.y=a.y+40*(1-e);if(k>=1){a.o.position.y=a.y;anim.splice(i,1)}}
   if(intro>=0)life+=dt;
-  if(intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
-  controls.autoRotate=intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
+  if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
+  controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*1.2:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
@@ -324,9 +335,73 @@ renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.e
   for(const m of flags){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);p.setZ(i,Math.sin(x*2.4-t*(6+stormK*8))*.22*x/2)}p.needsUpdate=true}
   for(const h of people){h.a+=h.v*dt;h.g.position.set(h.x+Math.cos(h.a)*h.rx,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,h.z+Math.sin(h.a)*h.rz)}
   waters.forEach(w=>{w.offset.y=t*.03;w.offset.x=Math.sin(t*.3)*.04});
+  flying.forEach((k,i)=>{k.rotation.z=Math.sin(t*1.6+i)*.25;k.position.x+=Math.sin(t*.7+i)*dt*1.5});
   birds.forEach(b=>{const a=t*.14+b.o;b.g.position.set(Math.cos(a)*b.r,b.h+Math.sin(t+b.o)*1.5,Math.sin(a)*b.r);b.g.rotation.y=-a;b.w[0].rotation.z=Math.sin(t*8+b.o)*.5;b.w[1].rotation.z=-b.w[0].rotation.z;b.g.visible=nightT<.5&&!stormK&&!!info?.built});
-  if(!shot&&info&&!info.preview&&!anim.length&&(intro>=1||userMoved)&&life>6){shot=true;snapshot()}
-  controls.update(dt);composer.render();if($('#load'))$('#load').remove()});
+  if(!film&&!walk&&!shot&&info&&!info.preview&&!anim.length&&(intro>=1||userMoved)&&life>6){shot=true;snapshot()}
+  if(film)filmStep(dt);if(walk)walkStep(dt);else if(!film)controls.update(dt);if(chest.visible){chest.position.y=Math.abs(Math.sin(t*3))*.5;chestGlow.intensity=20+Math.sin(t*5)*8}
+  composer.render();if($('#load'))$('#load').remove()});
+/* غنیمت‌ها */
+const shown=new Set();
+function quad(g,c,legs,len,h){const m=M(c);mk(new THREE.CapsuleGeometry(h*.34,len,5,12),m,0,h,0,g).rotation.x=Math.PI/2;for(const a of[-h*.22,h*.22])for(const b of[-len*.45,len*.45])cyl(h*.11,h*.09,h*.8,M(legs),a,h*.4,b,g,8);return m}
+const MAKE={
+  peacock(g){g.position.set(-22,0,15);const b=M(0x1466b8,{roughness:.4});ball(.8,b,0,1.4,0,g);cyl(.18,.25,1.4,b,0,2.2,.5,g);ball(.35,b,0,3,.6,g);for(let i=-5;i<=5;i++){const f=grp(0,1.5,-.3,g);f.rotation.z=i*.27;box(.3,2.8,.06,M(0x1f8f5a),0,1.6,0,f);ball(.33,M(0x2f6fd0,{emissive:0x123a80}),0,3,0,f)}g.scale.setScalar(1.3)},
+  elephant(g){g.position.set(-15,0,46);const c=0x8b8890;const m=quad(g,c,c,2.6,3);ball(1.1,m,0,3.6,2.3,g);cyl(.22,.45,2.6,m,0,2.4,3.3,g).rotation.x=-.35;for(const s of[-1,1]){const e=ball(.9,m,s*1.2,3.7,2,g);e.scale.z=.2;cone(.14,1.3,M(0xf2ead8),s*.45,2.6,3.2,g,6).rotation.x=2.4}box(2.4,.3,2.6,M(0x9c2f3d),0,4.1,0,g);box(1.6,1,1.6,gold,0,4.7,0,g)},
+  goldtree(g){g.position.set(22,0,15);cyl(.35,.55,3.2,gold,0,1.6,0,g);for(const [x,y,z,r] of [[0,4.6,0,1.8],[-1.4,3.9,.4,1.1],[1.4,4,-.3,1.2],[0,5.9,0,1]])mk(new THREE.IcosahedronGeometry(r,1),M(0xffcf4a,{metalness:.7,roughness:.25,emissive:0x6a4200,flatShading:true}),x,y,z,g)},
+  fountain(g){g.position.set(0,0,30);cyl(4,4.3,.9,light,0,.45,0,g,28);cyl(3.6,3.6,.1,M(0x3aa6c9,{roughness:.1,metalness:.4}),0,.92,0,g,28);cyl(.4,.6,2.6,light,0,2,0,g);cyl(1.5,.6,.5,light,0,3.4,0,g,20);const p=points(160,.5,0xbfefff),a=p.geometry.attributes.position;for(let i=0;i<160;i++){const r=rnd(0,2.6),q=rnd(0,7);a.setXYZ(i,Math.cos(q)*r,3.5+2.2*(1-((r-1.2)/1.5)**2),30+Math.sin(q)*r)}},
+  horse(g){g.position.set(15,0,47);g.rotation.y=-.6;const m=quad(g,0xf4f0e8,0xded8cc,1.9,2.2);mk(new THREE.CapsuleGeometry(.32,1.4,4,10),m,0,3.2,1.5,g).rotation.x=.6;box(.5,.55,1.1,m,0,4,2.2,g);box(.16,.8,1.1,gold,0,3.5,1.2,g).rotation.x=.6;box(1.2,.25,1.2,M(0x9c2f3d),0,2.95,0,g);cyl(.1,.3,1.6,gold,0,2,-1.8,g).rotation.x=.7},
+  winged(g){g.position.set(-5,0,56);box(4,.8,5,light,0,.4,0,g);const m=quad(g,0xd9b26a,0xd9b26a,2.4,2.4);g.children.slice(1).forEach(c=>c.position.y+=.8);ball(.75,m,0,4.4,1.9,g);box(.9,.9,.7,dark,0,3.9,2.4,g);cyl(.6,.6,.8,gold,0,5.3,1.9,g);for(const s of[-1,1])for(let i=0;i<4;i++){const w=box(.18,2.6-i*.4,.7,gold,s*(1+i*.12),4.4-i*.15,.4-i*.75,g);w.rotation.x=-.6}},
+  kites(g){for(let i=0;i<6;i++){const k=grp(rnd(-32,32),rnd(19,28),rnd(-20,30),g),d=mk(new THREE.CircleGeometry(1.6,4),M([0xff5a6a,0x35c2d8,0xffc93a,0x9a6bff][i%4],{side:THREE.DoubleSide,emissiveIntensity:0}),0,0,0,k);d.scale.y=1.3;for(let j=1;j<6;j++)ball(.18,gold,Math.sin(j)*.4,-2-j*.8,0,k,6);flying.push(k)}},
+  pavilion(g){g.position.set(24,0,47);for(const x of[-3,3])for(const z of[-2.5,2.5])cyl(.16,.16,4,gold,x,2,z,g);const r=cone(5,2.4,M(0x7a2f8f,{side:THREE.DoubleSide,roughness:.4}),0,5,0,g,4);r.rotation.y=Math.PI/4;ball(.3,gold,0,6.4,0,g);box(5,.15,4,M(0xc2453f),0,.1,0,g);box(1.6,1.2,1.2,gold,0,.8,-1,g)},
+  comet(g){const head=ball(1.2,new THREE.MeshBasicMaterial({color:0xfff2c0}),-30,44,-45,g);const p=points(200,1.6,0xffd27a),a=p.geometry.attributes.position;for(let i=0;i<200;i++){const k=Math.random();a.setXYZ(i,-30-k*26+rnd(-k,k)*3,44+k*8+rnd(-k,k)*3,-45)}}};
+const flying=[];
+function addPrize(key,fresh){if(shown.has(key)||!MAKE[key])return;shown.add(key);const g=grp();MAKE[key](g);if(fresh){const c=new THREE.Box3().setFromObject(g).getCenter(V());userMoved=true;intro=1;controls.target.copy(c);camera.position.set(c.x+18,c.y+14,c.z+34);puff(c.x,.5,c.z)}}
+function puff(x,y,z){const p=points(120,1.4,0xffe28a),v=[],a=p.geometry.attributes.position;for(let i=0;i<120;i++){a.setXYZ(i,x,y+2,z);v.push(V(0,0,0).randomDirection().multiplyScalar(rnd(6,14)))}booms.push({p,v,t:0})}
+/* صندوق */
+const chest=grp(4,0,53);{box(2.6,1.3,1.6,wood,0,.65,0,chest);const lid=cyl(.8,.8,2.6,wood,0,1.3,0,chest,16);lid.rotation.z=Math.PI/2;for(const x of[-1,0,1])box(.16,1.5,1.7,gold,x,.75,0,chest);box(.4,.5,.2,gold,0,1.1,.86,chest)}
+const chestGlow=new THREE.PointLight(0xffd060,20,14,1.8);chestGlow.position.set(0,2.4,1);chest.add(chestGlow);
+function syncChest(){chest.visible=!!info.chests}
+
+/* فیلم تاریخ */
+let film=null,walk=null;
+const faDate=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c,12).toLocaleDateString('fa-IR',{month:'long',day:'numeric'})};
+function startFilm(){if(!info||film)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('film');
+  const n=info.built;stages.forEach(s=>s.g.visible=false);film={t:0,i:0,n,a:-.5};
+  $('#cap').textContent=n?'روزی روزگاری، اینجا جز باد چیزی نبود...':'تاریخِ تو هنوز نوشته نشده. اولین سنگ را که بگذاری، فیلم شروع می‌شود.'}
+function filmStep(dt){film.t+=dt;film.a+=dt*.12;const k=film.n?Math.min(1,film.i/film.n):0,d=(camera.aspect<.8?110:80)+k*(camera.aspect<.8?110:55);
+  camera.position.set(Math.sin(film.a)*d*.9,d*.46,Math.cos(film.a)*d*.9+12);camera.lookAt(0,4,12);
+  const due=2.5+film.i*2.4;
+  if(film.i<film.n&&film.t>due){const h=info.history[film.i];drop(stages[film.i].g);anim.forEach(a=>{if(a.t<-1.3)a.t+=1.4});
+    $('#cap').textContent=`${info.preview?'':faDate(h.date)+': '}«${h.name}» برپا شد`;film.i++}
+  else if(film.i===film.n&&film.t>due+2&&!film.end){film.end=true;if(film.n){$('#cap').textContent=`و این است سرزمینِ تو، ${info.title}!`;fw=8}}}
+function endFilm(){if(!film)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});stages.forEach((s,i)=>s.g.visible=i<info.built);film=null;controls.enabled=true;document.body.classList.remove('film');camera.position.copy(over.p);controls.target.copy(over.t)}
+$('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
+
+/* قدم زدن */
+const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
+const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
+  if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
+  if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);return L};
+function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
+function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
+  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
+function endWalk(){if(!walk)return;walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
+  const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
+  if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
+  camera.position.set(w.x,w.y+2.6+Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.09,w.z);camera.rotation.set(w.pitch,w.yaw,0,'YXZ');
+  const near=p=>Math.hypot(p.position.x-w.x,p.position.z-w.z)<6&&Math.abs(p.position.y-w.y)<3;
+  w.who=near(scribe.g)?'dabir':people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&near(h.g)})||null;
+  const hi=$('#hi');hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':'حرف بزن'}
+let chatAt=0;
+$('#hi').onclick=()=>{const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+$('#walkBtn').onclick=startWalk;$('#leave').onclick=endWalk;
+{const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
+  const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
+  const stop=()=>{id=null;if(walk){walk.mx=walk.my=0}nub.style.transform=''};
+  pad.addEventListener('pointerdown',e=>{id=e.pointerId;pad.setPointerCapture(id);move(e)});pad.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});pad.addEventListener('pointerup',stop);pad.addEventListener('pointercancel',stop);
+  const el=renderer.domElement;el.addEventListener('pointerdown',e=>{if(walk)look={id:e.pointerId,x:e.clientX,y:e.clientY}});
+  el.addEventListener('pointermove',e=>{if(!walk||look?.id!==e.pointerId)return;walk.yaw+=(e.clientX-look.x)*.006;walk.pitch=Math.max(-.6,Math.min(.6,walk.pitch+(e.clientY-look.y)*.004));look.x=e.clientX;look.y=e.clientY});
+  addEventListener('pointerup',e=>{if(look?.id===e.pointerId)look=null})}
 parent.postMessage({type:'ready'},'*');
 </script>
 <script>setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='سرزمین باز نشد. گوشی‌ات شاید گرافیک سه‌بعدی را پشتیبانی نمی‌کند.'},20000)</script>
