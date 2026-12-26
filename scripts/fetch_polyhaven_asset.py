@@ -21,7 +21,7 @@ def main() -> int:
         data = json.loads(get(API))
         model = data["gltf"]["1k"]["gltf"]
         OUT.mkdir(parents=True, exist_ok=True)
-        main_name = model["url"].split("/")[-1].split("?")[0] or f"{ASSET}.gltf"
+        main_name = f"{ASSET}.gltf"
         (OUT / main_name).write_bytes(get(model["url"]))
         for relative, item in model.get("include", {}).items():
             target = OUT / relative
