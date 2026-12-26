@@ -1,0 +1,227 @@
+import * as THREE from 'three';
+
+/**
+ * A self-contained, deterministic living-city layer.
+ * Uses instancing for distant architecture/vegetation and animated low-poly citizens.
+ * It deliberately supplements, rather than replaces, the story-driven city scene.
+ */
+export function createLivingWorld(scene, renderer) {
+  const rand = (seed) => {
+    let x = seed >>> 0;
+    return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; };
+  };
+  const r = rand(20261226);
+  const mat = (color, roughness = .86, extra = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+  const sandstone = mat(0xb98d68), pale = mat(0xe4c49a), shadow = mat(0x704b3a);
+  const turquoise = mat(0x176c72, .46), lapis = mat(0x244a78, .48);
+  const copper = mat(0xb97843, .38, { metalness: .48 });
+  const gold = mat(0xe3b85e, .3, { metalness: .58 });
+  const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
+  const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
+  const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
+  const citizens = [], lanterns = [], clouds = [];
+  const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
+  const make = (g, m, p, x=0, y=0, z=0) => {
+    const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; p.add(o); return o;
+  };
+  const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
+  const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
+  const dome = (p,x,z,rad,height,m) => {
+    const d=make(new THREE.SphereGeometry(rad,20,12,0,Math.PI*2,0,Math.PI/2),m,p,x,height,z);
+    d.scale.y=height/rad; return d;
+  };
+  const arch = (p,x,y,z,w,h,depth,m) => {
+    // Horseshoe-inspired portal: rectangular jambs, curved upper ring and recessed shadow.
+    box(p,w*.13,h*.64,depth,shadow,x-w*.435,y+h*.32,z);
+    box(p,w*.13,h*.64,depth,shadow,x+w*.435,y+h*.32,z);
+    const ring=make(new THREE.TorusGeometry(w*.37,w*.065,8,24,Math.PI),m,p,x,y+h*.64,z);
+    ring.rotation.z=Math.PI;
+    box(p,w*.58,.12,depth*.7,shadow,x,y+h*.06,z);
+    return ring;
+  };
+
+  // A distant skyline gives the city a readable silhouette without filling the playable core.
+  const skyline = new THREE.Group(); root.add(skyline);
+  for (let i=0;i<34*quality;i++) {
+    const a=(i/34)*Math.PI*2 + (r()-.5)*.12, radius=112+r()*34;
+    const w=5+r()*7, d=5+r()*7, h=9+r()*23;
+    const g=new THREE.Group(); g.position.set(Math.cos(a)*radius,0,Math.sin(a)*radius); g.rotation.y=-a; skyline.add(g);
+    box(g,w,h,d,sandstone,0,h/2,0);
+    box(g,w*1.08,.45,d*1.08,pale,0,h*.72,0);
+    for(let side=-1;side<=1;side+=2) {
+      for(let j=0;j<Math.max(1,Math.floor(h/5));j++) {
+        const win=box(g,.62,1.25,.09,j%2?lapis:turquoise,side*w*.24,2.1+j*4,d/2+.055);
+        win.material.emissive=new THREE.Color(0x0b2637); win.material.emissiveIntensity=.08;
+      }
+    }
+    if(i%4===0) {
+      box(g,w*.5,.35,d*.5,copper,0,h+.15,0);
+      dome(g,0,0,w*.34,w*.43,turquoise);
+      cylinder(g,.22,.38,3,gold,0,h+2.5,0,10);
+      make(new THREE.ConeGeometry(.32,1,8),gold,g,0,h+4.4,0);
+    } else {
+      const roof=make(new THREE.ConeGeometry(w*.72,h*.24,4),turquoise,g,0,h+h*.12,0); roof.rotation.y=Math.PI/4;
+    }
+  }
+
+  // Four monumental gates and a broken defensive wall around the old quarter.
+  for(let i=0;i<24;i++) {
+    const a=i/24*Math.PI*2, radius=94, x=Math.cos(a)*radius, z=Math.sin(a)*radius;
+    const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=-a; root.add(g);
+    const length=(i%6===0)?12:8;
+    box(g,length,7,2.8,sandstone,0,3.5,0);
+    box(g,length+.7,.65,3.4,pale,0,7.15,0);
+    for(let k=-length/2+.7;k<length/2;k+=1.55) {
+      box(g,.75,1.1,3.2,pale,k,8,0);
+    }
+    if(i%6===0) {
+      for(const side of [-1,1]) {
+        cylinder(g,2.15,2.6,11,pale,side*7,5.5,0,12);
+        dome(g,side*7,0,2.2,2.6,turquoise);
+        make(new THREE.ConeGeometry(.48,2,8),gold,g,side*7,14,0);
+      }
+      arch(g,0,0,1.52,7,6,1.1,lapis);
+    }
+  }
+
+  // A winding canal with stone banks, stepping bridges, animated ripples and reed beds.
+  const riverCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-118,.16,-52),new THREE.Vector3(-76,.18,-42),
+    new THREE.Vector3(-36,.16,-54),new THREE.Vector3(8,.17,-39),
+    new THREE.Vector3(50,.16,-48),new THREE.Vector3(110,.16,-28)
+  ]);
+  const river=make(new THREE.TubeGeometry(riverCurve,100,3.8,12,false),waterMat,root);
+  river.material.side=THREE.DoubleSide;
+  const bankMat=mat(0xc9a477);
+  for(let side of [-1,1]) {
+    const pts=riverCurve.getPoints(90);
+    for(let i=0;i<pts.length-1;i+=3) {
+      const p=pts[i], tangent=riverCurve.getTangent(i/90), nx=-tangent.z*side, nz=tangent.x*side;
+      box(root,4.2,.6,2.1,bankMat,p.x+nx*4.5,.12,p.z+nz*4.5).rotation.y=Math.atan2(tangent.x,tangent.z);
+    }
+  }
+  for(const t of [.22,.52,.82]) {
+    const p=riverCurve.getPoint(t), tangent=riverCurve.getTangent(t);
+    const bridge=new THREE.Group(); bridge.position.copy(p); bridge.rotation.y=Math.atan2(tangent.x,tangent.z); root.add(bridge);
+    box(bridge,13,.8,4,pale,0,.8,0);
+    for(let x=-5;x<=5;x+=2) box(bridge,.45,1.4,.55,gold,x,1.55,0);
+    for(const side of [-1,1]) cylinder(bridge,.65,.85,1.6,sandstone,side*4,.0,0,10);
+  }
+  const rippleGeo=new THREE.BufferGeometry(), rippleN=Math.floor(180*quality), ripplePos=new Float32Array(rippleN*3), ripplePhase=[];
+  for(let i=0;i<rippleN;i++){const p=riverCurve.getPoint(r());ripplePos[i*3]=p.x+(r()-.5)*4;ripplePos[i*3+1]=.3+r()*.08;ripplePos[i*3+2]=p.z+(r()-.5)*4;ripplePhase.push(r()*Math.PI*2)}
+  rippleGeo.setAttribute('position',new THREE.BufferAttribute(ripplePos,3));
+  const ripples=make(rippleGeo,new THREE.PointsMaterial({color:0xb6e5dc,size:.22,transparent:true,opacity:.65}),root);
+
+  // Dense gardens: instanced trunks and crowns keep draw calls low on phones.
+  const treeCount=Math.floor(150*quality), trunkGeo=new THREE.CylinderGeometry(.18,.28,2.5,7), crownGeo=new THREE.IcosahedronGeometry(1.65,1);
+  const trunks=new THREE.InstancedMesh(trunkGeo,wood,treeCount), crowns=new THREE.InstancedMesh(crownGeo,leaf,treeCount);
+  const dummy=new THREE.Object3D();
+  for(let i=0;i<treeCount;i++) {
+    const a=r()*Math.PI*2, rad=50+r()*66, x=Math.cos(a)*rad, z=Math.sin(a)*rad;
+    // Keep the central palace and market sight-lines open.
+    if(Math.abs(x)<27 && z>-5 && z<48){i--;continue}
+    const s=.7+r()*.65; dummy.position.set(x,1.25*s,z); dummy.scale.set(s,s,s); dummy.rotation.y=r()*6.28; dummy.updateMatrix(); trunks.setMatrixAt(i,dummy.matrix);
+    dummy.position.y=3.1*s; dummy.scale.set(s*(.85+r()*.25),s*(.9+r()*.25),s); dummy.updateMatrix(); crowns.setMatrixAt(i,dummy.matrix);
+  }
+  trunks.instanceMatrix.needsUpdate=true; crowns.instanceMatrix.needsUpdate=true; root.add(trunks,crowns);
+
+  // Market streets: shaded awnings, timber posts, shop signs and warm lanterns.
+  const market=new THREE.Group(); market.position.set(0,0,24); root.add(market);
+  for(let row=0;row<2;row++) for(let i=0;i<9;i++) {
+    const x=(i-4)*8, z=(row?1:-1)*10;
+    box(market,6.6,4.5,5.8,sandstone,x,2.25,z);
+    box(market,7,.35,6.2,pale,x,4.6,z);
+    const colors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
+    const awning=make(new THREE.BoxGeometry(6.7,.18,4.6),mat(colors[(i+row)%4],.7),market,x,5.0,z+(row?2.8:-2.8));
+    awning.rotation.x=(row?-.12:.12);
+    for(const sx of [-2.7,2.7]) cylinder(market,.12,.16,4.8,wood,x+sx,2.4,z+(row?4:-4),8);
+    arch(market,x,0,z+3.0,3.4,3.8,.22,lapis);
+    const sign=box(market,2.4,.7,.18,gold,x,3.7,z+(row?3.05:-3.05));
+    sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
+    const lamp=new THREE.PointLight(0xffb45c,3.5,13,2); lamp.position.set(x,4.1,z); market.add(lamp); lanterns.push(lamp);
+  }
+
+  // A caravanserai courtyard with an arcade, central fountain and four corner towers.
+  const inn=new THREE.Group(); inn.position.set(-35,0,12); root.add(inn);
+  box(inn,37,1.1,31,sandstone,0,.55,0);
+  box(inn,34,8,2.2,pale,0,4,-14.5); box(inn,34,8,2.2,pale,0,4,14.5);
+  box(inn,2.2,8,26,pale,-16,4,0); box(inn,2.2,8,26,pale,16,4,0);
+  for(let i=0;i<7;i++) {
+    const x=-14+i*4.65;
+    arch(inn,x,1.1,-13.3,3.7,5.8,.5,lapis); arch(inn,x,1.1,13.3,3.7,5.8,.5,lapis);
+  }
+  for(const x of [-16,16]) for(const z of [-14.5,14.5]) {
+    cylinder(inn,1.7,2.0,10,sandstone,x,5,z,12); dome(inn,x,z,1.8,2.1,turquoise);
+    make(new THREE.ConeGeometry(.3,1.5,8),gold,inn,x,11,z);
+  }
+  cylinder(inn,4.2,4.8,.7,pale,0,1.5,0,24);
+  cylinder(inn,3.7,3.7,.12,waterMat,0,1.92,0,24);
+  cylinder(inn,.42,.65,2.5,pale,0,3.1,0,12);
+  dome(inn,0,0,1.5,.9,turquoise);
+
+  // Citizens are simple rigged silhouettes with cloth, headwear, gait and purposeful routes.
+  const skin=mat(0x9b694c), cloths=[mat(0x8e3540),mat(0x315d73),mat(0x9a743b),mat(0x42664d),mat(0xddd0b0)];
+  const crowdCount=Math.floor(38*quality);
+  for(let i=0;i<crowdCount;i++) {
+    const g=new THREE.Group(); root.add(g);
+    const route=i%4, radius=18+(i%7)*3, angle=r()*Math.PI*2;
+    const body=make(new THREE.CapsuleGeometry(.43,.85,4,8),cloths[i%cloths.length],g,0,1.15,0);
+    const head=make(new THREE.SphereGeometry(.34,10,8),skin,g,0,2.12,0);
+    const hat=make(new THREE.CylinderGeometry(.27,.4,.18,8),i%3===0?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
+    const arms=[],legs=[];
+    for(const side of [-1,1]) {
+      const arm=make(new THREE.CapsuleGeometry(.13,.62,3,6),cloths[i%cloths.length],g,side*.52,1.32,0); arm.rotation.z=side*.25; arms.push(arm);
+      const leg=make(new THREE.CapsuleGeometry(.16,.62,3,6),wood,g,side*.2,.48,0); legs.push(leg);
+    }
+    const routeRadius=route===0?radius:route===1?38:route===2?58:76;
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,body,head,hat});
+  }
+
+  // Rooftop dovecotes, wind vanes and cloth standards enrich the skyline silhouette.
+  const standards=[];
+  for(let i=0;i<18;i++) {
+    const a=i/18*Math.PI*2, x=Math.cos(a)*68, z=Math.sin(a)*68, g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=-a;root.add(g);
+    box(g,.22,7,.22,gold,0,3.5,0);
+    const flag=make(new THREE.PlaneGeometry(3.2,1.9,12,8),mat([0x9e343d,0x1e6b70,0xd5a64a,0x314b78][i%4],.7,{side:THREE.DoubleSide}),g,1.55,5.5,0);
+    standards.push({flag,phase:r()*6.28});
+    const vane=make(new THREE.ConeGeometry(.25,1.5,8),copper,g,0,7.6,0); vane.rotation.z=Math.PI;
+  }
+
+  // Atmospheric motes above the water and courtyards.
+  const moteN=Math.floor(120*quality), motePos=new Float32Array(moteN*3);
+  for(let i=0;i<moteN;i++){motePos[i*3]=(r()-.5)*150;motePos[i*3+1]=2+r()*22;motePos[i*3+2]=(r()-.5)*150}
+  const moteGeo=new THREE.BufferGeometry();moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
+  const motes=make(moteGeo,new THREE.PointsMaterial({color:0xffd88b,size:.16,transparent:true,opacity:.5,depthWrite:false}),root);
+
+  let elapsed=0, frameSkip=0;
+  function update(time, dt, night=0) {
+    elapsed=time; frameSkip++;
+    if(frameSkip%2===0) {
+      const p=rippleGeo.attributes.position;
+      for(let i=0;i<rippleN;i++) p.setY(i,.25+Math.sin(time*2.1+ripplePhase[i])*.055);
+      p.needsUpdate=true;
+      for(const c of citizens) {
+        c.angle += dt*c.speed*(c.route===0?1:-1);
+        const x=Math.cos(c.angle)*c.routeRadius, z=Math.sin(c.angle)*c.routeRadius;
+        c.g.position.set(x,0,z); c.g.rotation.y=-c.angle+(c.route%2?Math.PI:0);
+        const gait=Math.sin(time*5+c.phase);
+        c.arms[0].rotation.x=gait*.35; c.arms[1].rotation.x=-gait*.35;
+        c.legs[0].rotation.x=-gait*.42; c.legs[1].rotation.x=gait*.42;
+        c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
+      }
+      for(const f of standards) {
+        const a=f.flag.geometry.attributes.position;
+        for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i);a.setZ(i,Math.sin(time*2.2+f.phase+x*1.6+y*.7)*.22*x/3.2)}
+        a.needsUpdate=true;
+      }
+      const m=moteGeo.attributes.position;
+      for(let i=0;i<moteN;i++) m.setY(i,2+((m.getY(i)-2+dt*(.45+(i%5)*.12))%22));
+      m.needsUpdate=true;
+      lanterns.forEach((l,i)=>{l.intensity=2.2+night*(5+Math.sin(time*2+i)*.6);});
+      motes.material.opacity=.18+night*.38;
+    }
+    waterMat.opacity=.82+Math.sin(time*1.3)*.035;
+  }
+  return { update, root, quality };
+}
