@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * A self-contained, deterministic living-city layer.
@@ -21,28 +20,30 @@ export function createLivingWorld(scene, renderer) {
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
   const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
-  // A real, licensed modular fort is bundled during CI; keep procedural walls as fallback.
-  const fortLoader = new GLTFLoader();
-  fortLoader.load('./assets/polyhaven/modular_fort_01.gltf', (asset) => {
-    const fort = asset.scene;
-    fort.name = 'Poly Haven Modular Fort 01 (CC0)';
-    fort.scale.setScalar(.82);
-    fort.position.set(108, 0, 58);
-    fort.rotation.y = -Math.PI * .22;
-    fort.traverse((node) => {
-      if (node.isMesh) {
-        node.castShadow = true;
-        node.receiveShadow = true;
-        if (node.material) {
-          node.material.roughness = Math.max(.68, node.material.roughness ?? .85);
-          node.material.envMapIntensity = .72;
-        }
-      }
-    });
-    root.add(fort);
-  }, undefined, (error) => {
-    console.info('Using procedural fortification fallback; optional model unavailable.', error);
-  });
+  // Ancient Persian royal citadel: stone platform, Apadana-like columns and winged-disk relief.
+  const citadel = new THREE.Group(); citadel.name='Ancient Persian royal citadel'; citadel.position.set(108,0,58); root.add(citadel);
+  box(citadel,42,2.2,32,sandstone,0,1.1,0);
+  box(citadel,39,.7,29,pale,0,2.55,0);
+  for(const z of [-11,0,11]) for(let x=-15;x<=15;x+=7.5) {
+    cylinder(citadel,.72,.92,10,pale,x,7.5,z,16);
+    cylinder(citadel,1.12,1.12,.55,gold,x,12.7,z,16);
+    box(citadel,2.2,.65,2.2,pale,x,13.25,z);
+  }
+  box(citadel,36,1.2,2.4,pale,0,14.1,-13);
+  box(citadel,36,1.2,2.4,pale,0,14.1,13);
+  // Monumental stair and gate
+  for(let i=0;i<8;i++) box(citadel,18-i*.8,.38,5,pale,0,3.0+i*.38,18-i*1.35);
+  for(const x of [-7,7]) {
+    cylinder(citadel,.9,1.2,8,pale,x,7, -15,16);
+    cylinder(citadel,1.4,1.4,.65,gold,x,11.3,-15,16);
+  }
+  // Winged-disk inspired emblem, kept as a restrained stone relief.
+  const emblem=make(new THREE.CircleGeometry(2.0,24),gold,citadel,0,10.8,-16.3);
+  emblem.rotation.x=-Math.PI/2;
+  for(const side of [-1,1]) {
+    const wing=make(new THREE.BoxGeometry(4.4,.16,.75),pale,citadel,side*3.1,10.8,-16.1);
+    wing.rotation.y=side*.12;
+  }
   const citizens = [], lanterns = [], clouds = [];
   const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
   const make = (g, m, p, x=0, y=0, z=0) => {
@@ -50,9 +51,17 @@ export function createLivingWorld(scene, renderer) {
   };
   const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
   const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
+  // Stepped stone roof inspired by ancient Iranian fire-temple and palace rooflines;
+  // deliberately avoids later Islamic dome silhouettes.
   const dome = (p,x,z,rad,height,m) => {
-    const d=make(new THREE.SphereGeometry(rad,20,12,0,Math.PI*2,0,Math.PI/2),m,p,x,height,z);
-    d.scale.y=height/rad; return d;
+    const g=new THREE.Group(); g.position.set(x,0,z); p.add(g);
+    const tiers=3;
+    for(let i=0;i<tiers;i++) {
+      const rr=rad*(1-i*.22), hh=Math.max(.22,height*.22);
+      cylinder(g,rr*.94,rr,hh,m,0,height*.35+i*hh,0,12);
+    }
+    make(new THREE.ConeGeometry(rad*.48,height*.48,8),m,g,0,height*.93,0);
+    return g;
   };
   const arch = (p,x,y,z,w,h,depth,m) => {
     // Horseshoe-inspired portal: rectangular jambs, curved upper ring and recessed shadow.
@@ -64,7 +73,7 @@ export function createLivingWorld(scene, renderer) {
     return ring;
   };
 
-  // A distant skyline gives the city a readable silhouette without filling the playable core.
+  // Ancient Persian skyline: flat terraces, crenellations and stepped roof crowns.
   const skyline = new THREE.Group(); root.add(skyline);
   for (let i=0;i<34*quality;i++) {
     const a=(i/34)*Math.PI*2 + (r()-.5)*.12, radius=112+r()*34;
@@ -84,11 +93,12 @@ export function createLivingWorld(scene, renderer) {
       cylinder(g,.22,.38,3,gold,0,h+2.5,0,10);
       make(new THREE.ConeGeometry(.32,1,8),gold,g,0,h+4.4,0);
     } else {
-      const roof=make(new THREE.ConeGeometry(w*.72,h*.24,4),turquoise,g,0,h+h*.12,0); roof.rotation.y=Math.PI/4;
+      box(g,w*.82,.55,d*.82,pale,0,h+.25,0);
+      for(let q=-1;q<=1;q++) box(g,.65,1.1,.65,gold,q*w*.25,h+.95,0);
     }
   }
 
-  // Four monumental gates and a broken defensive wall around the old quarter.
+  // Monumental Persian defensive walls, square bastions and royal gateways.
   for(let i=0;i<24;i++) {
     const a=i/24*Math.PI*2, radius=94, x=Math.cos(a)*radius, z=Math.sin(a)*radius;
     const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=-a; root.add(g);
@@ -165,7 +175,7 @@ export function createLivingWorld(scene, renderer) {
     const lamp=new THREE.PointLight(0xffb45c,3.5,13,2); lamp.position.set(x,4.1,z); market.add(lamp); lanterns.push(lamp);
   }
 
-  // A caravanserai courtyard with an arcade, central fountain and four corner towers.
+  // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
   const inn=new THREE.Group(); inn.position.set(-35,0,12); root.add(inn);
   box(inn,37,1.1,31,sandstone,0,.55,0);
   box(inn,34,8,2.2,pale,0,4,-14.5); box(inn,34,8,2.2,pale,0,4,14.5);
@@ -201,7 +211,7 @@ export function createLivingWorld(scene, renderer) {
     citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,body,head,hat});
   }
 
-  // Rooftop dovecotes, wind vanes and cloth standards enrich the skyline silhouette.
+  // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.
   const standards=[];
   for(let i=0;i<18;i++) {
     const a=i/18*Math.PI*2, x=Math.cos(a)*68, z=Math.sin(a)*68, g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=-a;root.add(g);
