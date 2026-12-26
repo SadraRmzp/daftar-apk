@@ -24,7 +24,7 @@ require("vendorSpots.push({quarter,x,z" in world and "const vendors=[]" in world
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
         "shopkeeper population and animation must be measured by runtime diagnostics")
-require("spot.z+3.45" in world and "vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z>=3.2).length" in world,
+require("spot.z+3.45" in world and "vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length" in world,
         "shopkeepers must be positioned outside solid storefront walls and checked at runtime")
 require("spawned});" in world and "c.g.visible=c.spawned&&" in world,
         "failed citizen spawns must remain hidden after camera culling")

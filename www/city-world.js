@@ -646,7 +646,7 @@ export function createLivingWorld(scene, renderer) {
       make(handGeo,skin,pivot,0,-.72,-.015);
       arms.push(pivot);
     }
-    vendors.push({g,head,arms,phase:spot.phase});
+    vendors.push({g,head,arms,phase:spot.phase,stallZ:spot.z});
   }
   // Mobile gets a fuller but still geometry-shared crowd; citizens now walk at human pace.
   const crowdCount=Math.floor((isMobile?56:64)*quality);
@@ -835,7 +835,7 @@ export function createLivingWorld(scene, renderer) {
     detailedCrowdCount:detailedCount,
     vendorCount:vendors.length,
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
-    vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z>=3.2).length,
+    vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length,
     spawnFailures:crowdSpawnFailures,
     get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},
     get movingCrowdCount(){return citizens.filter(c=>c.travelled>.05).length;},
