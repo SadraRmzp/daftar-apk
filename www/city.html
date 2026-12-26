@@ -83,6 +83,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -104,6 +105,14 @@ const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,1,900);
 const controls=new OrbitControls(camera,renderer.domElement);
 Object.assign(controls,{enableDamping:true,enablePan:false,minDistance:30,maxDistance:300,maxPolarAngle:1.48,minPolarAngle:.45,autoRotate:true,autoRotateSpeed:.35});
 controls.target.set(0,6,0);
+// HDRI واقعی از Poly Haven؛ در صورت قطع اینترنت، محیط رویه‌ای داخلی باقی می‌ماند.
+const hdriLoader=new RGBELoader();
+hdriLoader.setDataType(THREE.HalfFloatType);
+const pmrem=new THREE.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+hdriLoader.load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr',hdr=>{
+  try{const env=pmrem.fromEquirectangular(hdr).texture;scene.environment=env;scene.environmentIntensity=.95;hdr.dispose();pmrem.dispose();sun.intensity=2.65;sun.shadow.needsUpdate=true}
+  catch(err){console.warn('HDRI fallback active',err);hdr.dispose();pmrem.dispose()}
+},undefined,err=>{console.warn('Online HDRI unavailable; using built-in sky',err);pmrem.dispose()});
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.35,.5,.86);composer.addPass(bloom);
 const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null},darkness:{value:.16}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float darkness;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5));float shade=1.0-smoothstep(.28,.78,d)*darkness;c.rgb*=shade;gl_FragColor=c;}'});composer.addPass(vignette);composer.addPass(new OutputPass());
@@ -287,9 +296,14 @@ function addDome(p,x,y,z,r,material=teal){
 function addPersianCourtyard(p,x,z,w,d,y){
   const floor=detailBox(p,w,.16,d,M(0xffffff,{map:tileTex(w/5,d/5),roughness:.55}),x,y,z);
   floor.receiveShadow=true;
-  for(let a=-w/2+1.1;a<w/2;a+=2.2)for(let b=-d/2+1.1;b<d/2;b+=2.2){
-    const seam=detailBox(p,1.98,.025,1.98,M(0xdbc69e,{roughness:.95}),x+a,y+.095,z+b);seam.receiveShadow=true;
+  // Instancing keeps hundreds of paving stones to a single draw call on mobile.
+  const geo=new THREE.BoxGeometry(1.98,.025,1.98),mat=M(0xdbc69e,{roughness:.95});
+  const nx=Math.floor((w-2.2)/2.2),nz=Math.floor((d-2.2)/2.2),stones=new THREE.InstancedMesh(geo,mat,nx*nz);
+  const dummy=new THREE.Object3D();let index=0;
+  for(let a=-w/2+1.1;a<w/2-1.1;a+=2.2)for(let b=-d/2+1.1;b<d/2-1.1;b+=2.2){
+    dummy.position.set(x+a,y+.095,z+b);dummy.updateMatrix();stones.setMatrixAt(index++,dummy.matrix);
   }
+  stones.instanceMatrix.needsUpdate=true;stones.castShadow=false;stones.receiveShadow=true;p.add(stones);
 }
 function addCityArchitecture(){
   // حیاط سنگ‌فرش و آبراه‌های باغ
