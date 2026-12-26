@@ -13,6 +13,10 @@ def require(condition, message):
 require("function walkStep(dt)" in city, "third-person movement function must exist")
 require("Math.ceil(Math.abs(amount)/.18)" in city, "movement must use collision-safe substeps")
 require("const targetSpeed=5.5" in city, "third-person walking should use a realistic paced speed")
+require("const playerFace=createExpressiveFace(rig" in city and "face:playerFace" in city,
+        "third-person avatar must carry its own high-detail facial rig")
+require("o.geometry&&!o.geometry.userData.sharedFace" in city and "o.material&&!o.material.userData.sharedFace" in city,
+        "leaving third-person mode must not dispose shared facial resources")
 require("w.vx+=(targetVx-w.vx)*response" in city and "w.vz+=(targetVz-w.vz)*response" in city,
         "third-person movement should accelerate and decelerate smoothly")
 require("camera.position.lerp(cameraTarget,1-Math.exp(-dt*12))" in city,

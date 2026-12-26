@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { readFile } from 'node:fs/promises';
-import { createLivingWorld } from '../www/city-world.js';
+import { createLivingWorld, createExpressiveFace } from '../www/city-world.js';
 
 const noop = () => {};
 const gradient = { addColorStop: noop };
@@ -33,7 +33,7 @@ const scribeStart = cityHtml.indexOf('function dabir3d(){');
 const scribeEnd = cityHtml.indexOf('\nconst scribe=dabir3d()', scribeStart);
 assert.ok(scribeStart >= 0 && scribeEnd > scribeStart, 'cinematic scribe factory should exist');
 const scribeFactory = new Function(
-  'THREE','scene','M','mk','grp','ball','box','cyl','document','renderer','isMobile','wood',
+  'THREE','scene','M','mk','grp','ball','box','cyl','document','renderer','isMobile','createExpressiveFace','wood',
   cityHtml.slice(scribeStart, scribeEnd) + '; return dabir3d;'
 );
 
@@ -56,10 +56,14 @@ for (const width of [390, 1024]) {
     mk(new THREE.CylinderGeometry(top, bottom, h, segments), material, x, y, z, parent);
   const renderer = { capabilities: { getMaxAnisotropy: () => 4 } };
   const wood = M(0x6a432b);
-  const createScribe = scribeFactory(THREE, scene, M, mk, grp, ball, box, cyl, globalThis.document, renderer, width < 700, wood);
+  const createScribe = scribeFactory(THREE, scene, M, mk, grp, ball, box, cyl, globalThis.document, renderer, width < 700, createExpressiveFace, wood);
   const scribe = createScribe();
   scribe.g.position.set(9, 0, 50); scribe.g.rotation.y = .35;
   assert.equal(scribe.g.parent, scene, 'scribe must be attached to the city scene');
+  assert.ok(scribe.faceRig && scribe.faceRig.featureCount >= 25, 'scribe should use the hero-grade face rig');
+  assert.equal(scribe.faceRig.quality, 'hero', 'scribe face must remain on the highest detail tier');
+  assert.ok(scribe.faceRig.head.geometry.parameters.widthSegments >= 48, 'hero face geometry should be high resolution');
+  assert.ok(scribe.faceRig.head.material.map && scribe.faceRig.head.material.bumpMap, 'hero skin should carry albedo and micro-bump maps');
   assert.deepEqual(scribe.g.scale.toArray(), [2, 2, 2], 'scribe scale should remain intentional');
   assert.equal(scribe.eyes.length, 2, 'both eyes must be available to the blink animation');
   assert.equal(scribe.brows.length, 2, 'both brows must be available to the expression animation');
@@ -70,26 +74,16 @@ for (const width of [390, 1024]) {
   let smallestEye = 1, widestMouth = 0, firstStylusRotation = scribe.stylus.rotation.z;
   for (let frame = 0; frame < 300; frame++) {
     const t = frame / 30;
-    const blink = Math.pow(Math.max(0, Math.sin(t * 1.55 + 1.1)), 22);
-    const eyeOpen = 1 - .96 * blink;
-    for (let i = 0; i < scribe.eyes.length; i++) {
-      scribe.eyes[i].scale.y = .72 * eyeOpen;
-      scribe.eyeIrises[i].scale.y = .92 * eyeOpen;
-      scribe.eyePupils[i].scale.y = eyeOpen;
-      scribe.eyeGlints[i].scale.y = eyeOpen;
-      const brow = scribe.brows[i];
-      brow.mesh.rotation.z = brow.base + Math.sin(t * .85 + i * .5) * .025;
-    }
+    scribe.faceRig.update(t, 1);
     const stroke = Math.sin(t * 8.2);
     scribe.arm.rotation.x = .03 + Math.sin(t * 2.3) * .07 + stroke * .035;
     scribe.hand.rotation.x = stroke * .11;
     scribe.stylus.rotation.z = -.32 + stroke * .045;
-    scribe.mouth.scale.x = 1 + Math.abs(Math.sin(t * 18)) * .45;
     smallestEye = Math.min(smallestEye, scribe.eyes[0].scale.y);
-    widestMouth = Math.max(widestMouth, scribe.mouth.scale.x);
+    widestMouth = Math.max(widestMouth, scribe.mouth.scale.y);
   }
   assert.ok(smallestEye < .08 && smallestEye > 0, 'eyes should visibly blink without collapsing');
-  assert.ok(widestMouth > 1.3, 'mouth should visibly open during speech');
+  assert.ok(widestMouth > 1.2, 'mouth should visibly open vertically during speech');
   assert.notEqual(scribe.stylus.rotation.z, firstStylusRotation, 'stylus should move during writing strokes');
 
   scribe.g.updateMatrixWorld(true);
@@ -113,6 +107,8 @@ for (const width of [390, 1024]) {
   assert.ok(world.root.getObjectByName('Great Sasanian iwan'), 'Sasanian iwan should be present');
   assert.ok(typeof world.update === 'function', 'city animation update function should be returned');
   assert.ok(world.diagnostics, 'city diagnostics should be returned');
+  assert.equal(world.diagnostics.faceCount, world.diagnostics.crowdCount + world.diagnostics.vendorCount, 'every citizen and vendor must have a face rig');
+  assert.ok(world.diagnostics.facialFeatureMeshCount > world.diagnostics.faceCount * 12, 'city face rigs should expose layered facial geometry');
   assert.equal(world.diagnostics.spawnFailures, 0, 'every pedestrian must spawn outside collision footprints');
   assert.equal(world.diagnostics.blockedCrowdCount, 0, 'no pedestrian may begin inside an obstacle');
   assert.ok(world.diagnostics.crowdCount >= (width < 700 ? 18 : 42), 'crowd density should be visibly increased');

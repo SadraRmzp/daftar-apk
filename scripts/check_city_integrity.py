@@ -24,6 +24,10 @@ require("vendorSpots.push({quarter,x,z,district" in world and "const vendors=[]"
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
         "shopkeeper population and animation must be measured by runtime diagnostics")
+require("createExpressiveFace(g" in world and "faceCount:citizens.length+vendors.length" in world,
+        "every market attendant and citizen should receive an expressive face rig")
+require("skinMap,bumpMap,geo" in world and "bumpScale:.012" in world,
+        "high detail skin material should include procedural pore and bump texture")
 require("spot.z+3.45" in world and "vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length" in world,
         "shopkeepers must be positioned outside solid storefront walls and checked at runtime")
 require("const crowdCount=Math.floor((isMobile?56:44)*quality)" in world and "spot.district===2" in world,
@@ -46,6 +50,10 @@ require("add(-54,-16,-4,28)" not in city and "add(39.5,76.5,24.5,61.5)" not in c
 scribe = city.split("function dabir3d(){", 1)[1].split("const scribe=", 1)[0]
 require("g.scale.setScalar(2);" in scribe and "scene.add(g);" in scribe,
         "the cinematic scribe must be scaled and attached to the scene")
+require("createExpressiveFace" in city and "quality:'hero'" in city,
+        "the scribe must use the shared hero-grade face rig")
+require("const playerFace=createExpressiveFace(rig" in city and "w.face.update(w.n,w.who?1:0)" in city,
+        "the third-person player must use and animate the same detailed face system")
 require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,
         "the scribe must remain at the intended city location")
 require("talk();scribeSpeech=1.55" in city,
