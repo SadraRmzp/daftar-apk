@@ -162,8 +162,18 @@ const crops=[],farmMat=M(0xe0b84e);
 stage([-37,28],g=>{box(14,.25,17,M(0x7a5236),-37,.12,28,g);for(let r=0;r<6;r++)for(let k=0;k<12;k++){const s=cone(.34,rnd(1.1,1.5),farmMat,-43+r*2.3,.9,20.5+k*1.35,g,5);crops.push(s)}
   cyl(.1,.1,3,wood,-37,1.5,28,g,6);box(2.4,.16,.16,wood,-37,2.6,28,g);ball(.42,wheat,-37,3.3,28,g);cone(.7,.5,M(0x6a3b2b),-37,3.8,28,g);person(-30,30,0x8a6a2f,1.5,5,0,g)});
 /* ۳ روستا */
-function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScalar(s);box(4.6,3,4,mudA,0,1.5,0,g);box(5,.35,4.4,mudB,0,3.1,0,g);const d=ball(1.7,mudB,0,3.1,0,g,16);d.scale.y=.75;
-  box(1,1.8,.1,dark,0,.9,2.02,g);for(const k of[-1.5,1.5]){const w=box(.7,.7,.1,M(0x3b2026,{emissive:0xffb347,emissiveIntensity:0}),k,1.8,2.02,g);w.userData.lamp=1}}
+function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScalar(s);
+  box(4.9,.45,4.3,mudB,0,.22,0,g);box(4.6,3,4,mudA,0,1.7,0,g);box(5.15,.28,4.55,trim,0,3.15,0,g);
+  const dome=ball(1.7,mudB,0,3.15,0,g,20);dome.scale.y=.75;
+  // قاب سنگی درگاه و قوس ورودی
+  box(1.35,2.05,.22,trim,0,1.08,2.08,g);box(.94,1.8,.12,dark,0,.95,2.22,g);
+  const arch=mk(new THREE.TorusGeometry(.58,.12,8,24,Math.PI),gold,0,1.82,2.22,g);arch.rotation.z=Math.PI;
+  box(1.55,.14,.28,trim,0,2.02,2.16,g);
+  for(const k of[-1.5,1.5]){const frame=box(.94,.92,.2,trim,k,1.95,2.08,g);const w=box(.68,.68,.12,M(0x3b2026,{emissive:0xffb347,emissiveIntensity:0}),k,1.95,2.2,g);w.userData.lamp=1;
+    box(.12,1,.12,gold,k,1.95,2.29,g);box(.9,.1,.12,gold,k,1.95,2.29,g);}
+  // نوارهای تزئینی و کتیبهٔ کوچک فیروزه‌ای
+  for(const side of[-1,1])box(.13,2.9,.12,gold,side*2.28,1.7,2.04,g);
+  box(1.8,.22,.16,teal,0,2.65,2.08,g);box(5.25,.12,4.65,light,0,3.34,0,g)}
 stage([36,27],g=>{[[34,20,1,-.3],[41,25,.85,-.6],[33,31,.9,-.2],[42,34,1,-.5]].forEach(([x,z,s,r])=>house(x,z,s,g,r));for(let i=0;i<4;i++)person(37,27,[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c][i],3+i,4+i*.6,0,g)});
 /* ۴ آتشکده */
 stage([0,27],g=>{altar(-9,25,g);altar(9,25,g);box(7,.6,5,light,-19,.3,35,g);for(const a of[-2.5,2.5])for(const b of[-1.7,1.7])cyl(.3,.35,3.6,light,-19+a,2.4,35+b,g);box(7,.5,5,trim,-19,4.4,35,g);const d=ball(2.2,M(0x1f7a80,{roughness:.4}),-19,4.6,35,g,18);d.scale.y=.7;altar(-19,35,g,.2)});
@@ -177,7 +187,9 @@ stage([20,33],g=>{const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<6;
 /* ۷ دیوار و دروازه */
 const WZ=40;
 function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
-function tower(x,z,p){sbox(5,8,5,x,4,z,p);box(5.6,.5,5.6,gold,x,8.2,z,p);cone(3.6,3,M(0x1f7a80,{roughness:.5}),x,9.9,z,p,4).rotation.y=Math.PI/4;flag(x,11,z,p,0x9c2f3d)}
+function tower(x,z,p){sbox(5,8,5,x,4,z,p);box(5.6,.5,5.6,gold,x,8.2,z,p);box(5.25,.16,5.25,teal,x,7.88,z,p);for(const side of[-1,1]){box(.24,5.6,.18,gold,x+side*2.38,4,z+2.56,p);box(5.1,.18,.18,gold,x,6.6,z+2.56,p)}
+  const slit=box(.46,1.7,.12,M(0x211c36,{emissive:0xffb34d,emissiveIntensity:.08}),x,4.4,z+2.56,p);slit.userData.lamp=1;
+  cone(3.6,3,M(0x1f7a80,{roughness:.5}),x,9.9,z,p,4).rotation.y=Math.PI/4;const fin=cone(.24,.8,gold,x,11.8,z,p,8);fin.userData.spin=1;flag(x,11,z,p,0x9c2f3d)}
 stage([0,WZ],g=>{wall(-46,WZ,-10,WZ,g);wall(10,WZ,46,WZ,g);wall(-46,WZ,-46,-50,g);wall(46,WZ,46,-50,g);wall(-46,-50,46,-50,g);for(const x of[-46,46])for(const z of[WZ,-50])tower(x,z,g);
   for(const s of[-1,1]){sbox(5,11,6,s*7,5.5,WZ,g);box(5.6,.6,6.6,gold,s*7,11.2,WZ,g);merlons(5.4,6.4,11.5,g,s*7,WZ);box(5.2,1.4,6.2,M(0xffffff,{map:tileTex(3,1)}),s*7,9.6,WZ,g);flag(s*7,11.5,WZ,g,0x1f7a80)}
   box(9,2,4,M(0xffffff,{map:tileTex(5,1)}),0,9.8,WZ,g);box(9.6,.5,4.6,gold,0,11,WZ,g);const sd=cyl(1.4,1.4,.3,M(0xffd777,{emissive:0xffa62b,emissiveIntensity:.5,metalness:.6,roughness:.3}),0,12.7,WZ,g,32);sd.rotation.x=Math.PI/2;
