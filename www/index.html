@@ -146,6 +146,17 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 .scroll.soon,.scroll.late{animation:knock .7s ease .3s 2}.scroll.late{border-color:#8c2f1f}
 @keyframes knock{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .dabir{width:40px;height:40px;flex:none;vertical-align:middle}
+.citycard{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--saf);border-radius:18px;padding:10px}
+.cityshot{position:relative;display:block;width:100%;height:190px;border-radius:12px;overflow:hidden;color:#fff;background:linear-gradient(#3a3274,#b0647a 60%,#e8a866 61%,#8a5a3c) center/cover}
+.cityshot span{position:absolute;top:8px;inset-inline-start:12px;text-align:start;font-size:12px;text-shadow:0 1px 6px #000}.cityshot span b{display:block;font:400 26px/1.3 var(--disp);color:#ffe2a3}
+.cityshot em{position:absolute;top:10px;inset-inline-end:10px;font:700 12px var(--body);background:#8c2f1f;border-radius:99px;padding:3px 10px}
+.cityshot i{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 14px var(--body);color:#2a1a10;background:linear-gradient(#ffd778,#e2a53f);border-radius:99px;padding:6px 22px;box-shadow:0 4px 14px #0007}
+.citycard .bar{margin:0}
+.citysay{display:flex;gap:10px;align-items:flex-start}.citysay p{font-size:13px}.citycard .actions button{flex:1;font-size:13px}
+.grow2{display:flex;flex-direction:column;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.grow2:first-of-type{border-top:0}
+.stone{background:linear-gradient(#d9c7a0,#bfa878);color:#3a2606;border-radius:10px;padding:12px;text-align:center;font-weight:700;font-size:13px;box-shadow:inset 0 0 0 3px #8c6f3f55}
+.cityview{position:fixed;inset:0;z-index:35;background:#14122b}.cityview iframe{width:100%;height:100%;border:0;display:block}
+.cityx{position:absolute;top:12px;inset-inline-start:12px;width:40px;height:40px;border-radius:50%;background:#1c1533cc;color:#fff;border:1px solid #e9bd5b88}
 .ai-btn{display:flex;align-items:center;justify-content:center;gap:10px}
 .dabir-hi{text-align:center;font:400 22px/1.8 var(--disp)}.dabir-hi .dabir{display:block;width:120px;height:120px;margin:0 auto;animation:bob 3s ease-in-out infinite}
 .msg.assistant .dabir{float:inline-start;margin-inline-end:8px}
@@ -169,6 +180,7 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 </div></nav>
 <div class="veil" id="veil" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<script src="kingdom.js"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
@@ -206,6 +218,7 @@ const MARKET=[['طلا و سکه',[['geram18','طلای ۱۸ عیار','گرم']
   ['رمزارز',[['USDT','تتر','تتر'],['BTC','بیت‌کوین','بیت‌کوین'],['ETH','اتریوم','اتریوم'],['BNB','بایننس‌کوین','بایننس‌کوین'],['SOL','سولانا','سولانا'],['XRP','ریپل','ریپل'],['TRX','ترون','ترون'],['TON','تون‌کوین','تون‌کوین'],['DOGE','دوج‌کوین','دوج‌کوین'],['ADA','کاردانو','کاردانو'],['LTC','لایت‌کوین','لایت‌کوین']]]];
 const MKEYS=new Set(MARKET.flatMap(g=>g[1].map(x=>x[0])));
 const blank=()=>({accounts:[{id:'a1',name:'کارت بانکی',opening:0,save:''},{id:'a2',name:'نقد',opening:0,save:''}],
+  city:null,
   presets:[{id:'p1',title:'قهوه',amount:150000,cat:'کافه و رستوران'},{id:'p2',title:'بنزین',amount:600000,cat:'حمل‌ونقل'},{id:'p3',title:'اسنپ',amount:200000,cat:'حمل‌ونقل'}],debts:[],assets:[],loans:[],hold:{},plans:[],tx:[]});
 function sample(){const s=blank();
   const T=(type,amount,cat,note,n)=>({id:uid(),type,amount,cat,note,date:ago(n),acc:'a1',to:'',at:Date.now()-n*864e5});
@@ -216,7 +229,9 @@ function clean(o){
   const L=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
   if(!o||!Array.isArray(o.tx)||!L(o.accounts).length)throw new Error('bad');
   const S=v=>String(v??'').slice(0,200),N=v=>Number.isFinite(+v)?+v:0,D=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:today();
-  return{accounts:L(o.accounts).map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening),save:a.save?'1':''})),
+  const M2=(v,f)=>Object.fromEntries(Object.entries(v||{}).filter(([k])=>/^\d{4}-\d\d-\d\d$/.test(k)).slice(-1500).map(([k,x])=>[k,f(x)]));
+  const city=o.city&&/^\d{4}-\d\d-\d\d$/.test(o.city.start)?{start:o.city.start,per:M2(o.city.per,x=>Math.max(0,N(x))),zero:M2(o.city.zero,()=>1),bday:/^([1-9]|1[0-2])-([1-9]|[12]\d|3[01])$/.test(o.city.bday)?o.city.bday:'',seen:Math.max(0,Math.min(12,Math.round(N(o.city.seen))))}:null;
+  return{city,accounts:L(o.accounts).map(a=>({id:S(a.id),name:S(a.name),opening:N(a.opening),save:a.save?'1':''})),
     presets:L(o.presets).map(p=>({id:S(p.id),title:S(p.title),amount:N(p.amount),cat:S(p.cat)})),
     debts:L(o.debts).map(d=>({id:S(d.id),kind:d.kind==='owe'?'owe':'owed',who:S(d.who),amount:N(d.amount),note:S(d.note),date:D(d.date),done:!!d.done,tx:S(d.tx),stx:S(d.stx)})),
     assets:L(o.assets).map(a=>({id:S(a.id),name:S(a.name),qty:N(a.qty),price:N(a.price)})),
@@ -231,7 +246,7 @@ function clean(o){
 const LS='daftar-dakhl-v1';
 let state=blank(),demo=false,ready=false,remote=null,downloads=null,notice='';
 let known={},pending={},chains={};
-function toDocs(s){const d={meta:{accounts:s.accounts,presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans,hold:s.hold,plans:s.plans}};
+function toDocs(s){const d={meta:{accounts:s.accounts,presets:s.presets,debts:s.debts,assets:s.assets,loans:s.loans,hold:s.hold,plans:s.plans,city:s.city}};
   for(const t of s.tx){const j=jal(t.date),k=`m-${j.y}-${pad(j.m)}`;(d[k]||(d[k]={tx:[]})).tx.push(t)}return d}
 const strDocs=s=>Object.fromEntries(Object.entries(toDocs(s)).map(([k,v])=>[k,JSON.stringify(v)]));
 const fromDocs=d=>clean({...(d.meta||blank()),tx:Object.keys(d).filter(k=>k.startsWith('m-')).flatMap(k=>d[k].tx||[])});
@@ -687,10 +702,11 @@ function planDone(id,key){const p=state.plans.find(x=>x.id===id);if(!p)return;
       if(!undoable('ثبت شد.',s=>{const x=s.plans.find(y=>y.id===id);x.done[key]=tx;
         if(tx)s.tx.push({id:tx,type:p.kind,amount:v.amount,cat:p.kind==='in'?(p.title.includes('حقوق')?'حقوق':'متفرقه'):'متفرقه',note:p.title,date:v.date,acc:v.acc,to:'',at:Date.now()})}))return notSaved}})}
 const views={
+guide:()=>guideView(),
 ahead:aheadView,
 home(){const t=totals(),j=jal(today()),d=monthData(j.y,j.m),pct=d.in?Math.round(d.out/d.in*100):0,recent=sorted().slice(0,5);
   const earned=sum(state.tx.filter(x=>x.type==='in').map(x=>x.amount)),spin=lastIn!==null&&earned>lastIn;if(ready)lastIn=earned;
-  return loanAlerts()+`<button class="ghost ai-btn" data-act="tab" data-v="ai">${DABIR}${isSerious()?'دستیار هوشمند: از حساب‌هایت بپرس':'دبیر خزانه در خدمت است، بپرسید'}</button><section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
+  return loanAlerts()+cityCard()+`<section class="hero ${sky()}"><span class="coin ${spin?'spin':''}" aria-hidden="true"></span><button class="rank" data-act="tab" data-v="seals">${title()}</button><br><small>موجودی حساب‌ها</small><div class="big">${num(t.cash)}<span>تومان</span></div>
   <div class="stats"><div><small>دارایی‌ها</small><b>${num(t.assets)}</b></div><div><small>ارزش خالص</small><b>${num(t.net)}</b></div><div><small>طلب‌ها</small><b>${num(t.owed)}</b></div><div><small>بدهی‌ها</small><b>${num(t.owe)}</b></div></div>${loanHero()}</section>
   ${allowanceCard()}
   <section class="card"><div class="head"><h2><label for="quick" style="color:var(--ink);font-size:15px">ثبت سریع</label></h2></div>
@@ -740,7 +756,7 @@ let shownDay='';
 function render(){
   const el=document.activeElement,focus=el&&$('#app').contains(el)?el.id:'',caret=focus&&typeof el.selectionStart==='number'?[el.selectionStart,el.selectionEnd]:null;
   shownDay=today();
-  $('#app').innerHTML=`<header class="top"><h1>${tab==='settings'?'تنظیمات':tab.startsWith('loan')?'وام‌هام':tab==='ai'?(isSerious()?'دستیار':'دبیر خزانه'):tab==='seals'?'گنجینهٔ مُهرها':tab==='assets'?'بازار و دارایی':tab==='ahead'?'پیش رو':'دفتر دخل‌وخرج'}</h1><button class="ghost" data-act="tab" data-v="${tab==='settings'?'home':'settings'}">${tab==='settings'?'بازگشت':'تنظیمات'}</button></header>
+  $('#app').innerHTML=`<header class="top"><h1>${tab==='settings'?'تنظیمات':tab==='guide'?'دیوان شهر':tab.startsWith('loan')?'وام‌هام':tab==='ai'?(isSerious()?'دستیار':'دبیر خزانه'):tab==='seals'?'گنجینهٔ مُهرها':tab==='assets'?'بازار و دارایی':tab==='ahead'?'پیش رو':'دفتر دخل‌وخرج'}</h1><button class="ghost" data-act="tab" data-v="${tab==='settings'?'home':'settings'}">${tab==='settings'?'بازگشت':'تنظیمات'}</button></header>
   ${notice?`<p class="note">${esc(notice)}</p>`:''}${!ready?'<p class="muted">در حال بارگذاری…</p>':''}
   ${demo&&ready?'<div class="note">این اعداد <b>نمونه‌اند</b>. با اولین ثبت خودت پاک می‌شوند. <button class="link" data-act="fresh">شروع با دفتر خالی</button></div>':''}`+views[tab]();
   document.querySelectorAll('nav [data-act=tab]').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -846,6 +862,10 @@ function itemForm(key,id,title,values,fields,check,onDelete){const old=state[key
     onDelete:old&&(onDelete||(()=>{drop(key,id)}))});
 }
 const actions={
+  city:()=>openCity(),
+  preview:b=>openCity(b.dataset.v),
+  share:()=>shareStone(),
+  cityClose:()=>closeCity(),
   tab:b=>{tab=b.dataset.v;render();scrollTo(0,0);if(tab==='assets')loadPrices()},
   prices:()=>loadPrices(true),
   allCoins:()=>{allCoins=!allCoins;$('#coins').innerHTML=coinList()},
@@ -939,8 +959,8 @@ async function lockBio(){const c=lockCfg();if(!c)return;
   if(!c.bio){try{await verifyBio()}catch{return toast('اثر انگشت تأیید نشد.')}}
   saveLock({...c,bio:!c.bio});render()}
 async function checkBio(){if(!native())return;try{bioOk=!!(await plug('NativeBiometric').isAvailable()).isAvailable}catch{}if(tab==='settings')render()}
-const behind=on=>['#app','nav','#veil'].forEach(q=>$(q).inert=on);
-function unlock(){$('#lock')?.remove();behind(false)}
+const behind=on=>['#app','nav','#veil','.cityview'].forEach(q=>{const e=$(q);if(e)e.inert=on});
+function unlock(){$('#lock')?.remove();behind(false);if($('.cityview'))['#app','nav','#veil'].forEach(q=>$(q).inert=true)}
 function lock(){const c=lockCfg();if(!c||!lockable()||$('#lock'))return;
   const el=document.createElement('div');el.id='lock';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
   el.innerHTML=`<form novalidate><h2>دفتر قفل است</h2><label>رمز ورود<input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off" dir="ltr"></label><p class="err" role="alert"></p><button class="primary">باز کن</button>${c.bio&&native()?'<button type="button" class="ghost" data-bio>اثر انگشت</button>':''}<button type="button" class="link" data-forgot>رمز را فراموش کرده‌ام</button></form>`;
@@ -956,7 +976,7 @@ function lock(){const c=lockCfg();if(!c||!lockable()||$('#lock'))return;
   el.querySelector('[data-forgot]').onclick=async e=>{const b=e.target;
     if(!b.dataset.sure){b.dataset.sure=1;err.textContent='راه دور زدن قفل وجود ندارد. می‌توانی همه‌چیز را پاک کنی و بعد از فایل پشتیبان برگردانی.';b.textContent='پاک کردن همهٔ داده‌های این گوشی';return}
     if(b.dataset.sure==='1'){b.dataset.sure=2;b.textContent='مطمئنی؟ برگشت ندارد';return}
-    [LS,BAD,LOCK,AIKEY,ORV].forEach(k=>localStorage.removeItem(k));
+    [LS,BAD,LOCK,AIKEY,ORV,SHOT].forEach(k=>localStorage.removeItem(k));
     if(native())try{const N=plug('LocalNotifications'),p=await N.getPending();if(p.notifications.length)await N.cancel({notifications:p.notifications.map(n=>({id:n.id}))})}catch{}
     location.reload()};
   if(c.bio&&native())bio()}
@@ -966,6 +986,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
 function goBack(){const App=plug('App');
   if($('#lock'))return App.minimizeApp();
   const party=$('.party');if(party)return party.remove();
+  if($('.cityview'))return closeCity();
   if(!$('#veil').hidden)return closeForm();
   if(tab==='home')return App.minimizeApp();
   tab=tab==='loan'?'loans':'home';render();scrollTo(0,0)}

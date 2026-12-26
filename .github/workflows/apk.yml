@@ -19,6 +19,13 @@ jobs:
           cp -r node_modules/@fontsource/vazirmatn www/fonts/vz
           cp -r node_modules/@fontsource/lalezar www/fonts/lz
           sed -i 's#<link rel="stylesheet" href="https://fonts.googleapis.com[^>]*>#<link rel="stylesheet" href="fonts/vz/400.css"><link rel="stylesheet" href="fonts/vz/500.css"><link rel="stylesheet" href="fonts/vz/700.css"><link rel="stylesheet" href="fonts/lz/400.css">#' www/index.html
+      - name: Offline 3D library
+        run: |
+          T=node_modules/three
+          mkdir -p www/lib/jsm
+          cp $T/build/three.module.js www/lib/
+          cp -r $T/examples/jsm/controls $T/examples/jsm/postprocessing $T/examples/jsm/shaders www/lib/jsm/
+          test -f www/lib/jsm/postprocessing/UnrealBloomPass.js
       - name: Show version in the app
         run: |
           V=$(echo "${{ github.run_number }}" | sed 'y/0123456789/۰۱۲۳۴۵۶۷۸۹/')
