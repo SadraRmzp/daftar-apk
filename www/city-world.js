@@ -159,6 +159,23 @@ export function createLivingWorld(scene, renderer) {
     box(citadel,2.2,.72,.12,gold,px,4.5,-18.15);
     box(citadel,1.55,.38,.16,pale,px,4.5,-18.25);
   }
+  // Repeated rosette medallions add readable Achaemenid bas-relief without extra draw calls.
+  const petalGeo=new THREE.SphereGeometry(1,8,6), petalMesh=new THREE.InstancedMesh(petalGeo,gold,72);
+  const rosetteCore=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),pale,9);
+  const reliefDummy=new THREE.Object3D(); let petalIndex=0;
+  for(let i=0;i<9;i++) {
+    const px=-17+i*4.25;
+    reliefDummy.position.set(px,4.5,-18.39); reliefDummy.scale.set(.19,.19,.07);
+    reliefDummy.updateMatrix(); rosetteCore.setMatrixAt(i,reliefDummy.matrix);
+    for(let k=0;k<8;k++) {
+      const a=k*Math.PI/4;
+      reliefDummy.position.set(px+Math.cos(a)*.34,4.5+Math.sin(a)*.25,-18.39);
+      reliefDummy.rotation.z=a; reliefDummy.scale.set(.22,.105,.065);
+      reliefDummy.updateMatrix(); petalMesh.setMatrixAt(petalIndex++,reliefDummy.matrix);
+    }
+  }
+  rosetteCore.instanceMatrix.needsUpdate=true; petalMesh.instanceMatrix.needsUpdate=true;
+  citadel.add(rosetteCore,petalMesh);
   const citizens = [], lanterns = [], clouds = [];
   const quality = isMobile
     ? Math.min(.42, Math.max(.32, (renderer.capabilities.maxTextureSize >= 4096 ? .42 : .36) * (innerWidth < 430 ? .9 : 1)))
@@ -175,15 +192,66 @@ export function createLivingWorld(scene, renderer) {
     }
     return g;
   };
+  const archedOpening = (w,h) => {
+    const shape=new THREE.Shape();
+    shape.moveTo(-w/2,0); shape.lineTo(-w/2,h*.55);
+    shape.quadraticCurveTo(0,h*1.28,w/2,h*.55); shape.lineTo(w/2,0); shape.closePath();
+    return shape;
+  };
+  const archedRingGeometry = (w,h,depth) => {
+    const shape=archedOpening(w,h), hole=new THREE.Path();
+    hole.moveTo(-w*.365,0); hole.lineTo(w*.365,0); hole.lineTo(w*.365,h*.50);
+    hole.quadraticCurveTo(0,h*1.12,-w*.365,h*.50); hole.closePath();
+    shape.holes.push(hole);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12});
+    geo.translate(0,0,-depth/2); geo.computeVertexNormals(); return geo;
+  };
   const arch = (p,x,y,z,w,h,depth,m) => {
-    // Horseshoe-inspired portal: rectangular jambs, curved upper ring and recessed shadow.
+    // Masonry voussoir arch: a continuous extruded stone ring with a true open centre.
     box(p,w*.13,h*.64,depth,shadow,x-w*.435,y+h*.32,z);
     box(p,w*.13,h*.64,depth,shadow,x+w*.435,y+h*.32,z);
-    const ring=make(new THREE.TorusGeometry(w*.37,w*.065,8,24,Math.PI),m,p,x,y+h*.64,z);
-    ring.rotation.z=Math.PI;
+    const ring=make(archedRingGeometry(w*.82,h*.62,depth*.8),m,p,x,y+h*.05,z);
     box(p,w*.58,.12,depth*.7,shadow,x,y+h*.06,z);
     return ring;
   };
+
+  // Great Sasanian iwan: a monumental vaulted portal inspired by late antique Iranian palaces.
+  // The arch is a real open masonry ring; the dark recessed opening creates strong architectural depth.
+  const sasanian=new THREE.Group(); sasanian.name='Great Sasanian iwan'; sasanian.position.set(58,0,43); root.add(sasanian);
+  box(sasanian,35,27,8,sandstone,0,13.5,0);
+  box(sasanian,37,1.0,9,pale,0,1,0);
+  box(sasanian,36,.42,9.2,gold,0,5.2,-.12);
+  box(sasanian,36,.38,9.2,pale,0,16.8,-.12);
+  box(sasanian,37,.55,9.5,gold,0,25.9,0);
+  // Deep shadowed portal silhouette sits behind the projecting voussoir ring.
+  const iwanOpening=make(new THREE.ShapeGeometry(archedOpening(21,20)),shadow,sasanian,0,1.35,-4.08);
+  const iwanRing=make(archedRingGeometry(27,22,1.45),pale,sasanian,0,1.35,-4.55);
+  // Layered voussoir bands and side buttresses make the facade read as massive stone construction.
+  for(const side of [-1,1]) {
+    box(sasanian,4.2,23,9,sandstone,side*15.3,13.5,-.1);
+    box(sasanian,4.7,.7,9.5,gold,side*15.3,24.8,-.1);
+    box(sasanian,.55,22.2,9.2,pale,side*12.7,13.2,-.18);
+  }
+  for(const y of [8.2,19.5,23.8]) {
+    box(sasanian,34,.24,9.35,gold,0,y,-.18);
+    box(sasanian,33,.12,9.4,pale,0,y+.28,-.18);
+  }
+  // Stone voussoir blocks trace the arch curve as a carved radial crown.
+  const voussoirGeo=new THREE.BoxGeometry(1.25,.62,.34), voussoirMesh=new THREE.InstancedMesh(voussoirGeo,gold,17);
+  const voussoirDummy=new THREE.Object3D();
+  for(let i=0;i<17;i++) {
+    const a=Math.PI-i*Math.PI/16;
+    voussoirDummy.position.set(Math.cos(a)*13.35,1.35+Math.sin(a)*10.9,-5.34);
+    voussoirDummy.rotation.z=-a+Math.PI/2;
+    voussoirDummy.scale.set(1,1,1); voussoirDummy.updateMatrix(); voussoirMesh.setMatrixAt(i,voussoirDummy.matrix);
+  }
+  voussoirMesh.instanceMatrix.needsUpdate=true; sasanian.add(voussoirMesh);
+  // Broad ceremonial stair, anchored to the ground and aligned with the portal.
+  for(let i=0;i<9;i++) box(sasanian,24-i*.45,.32,1.25,pale,0,.18+i*.2,-5.8-i*1.05);
+  // Parapet merlons and a stepped roofline reinforce the pre-Islamic palace silhouette.
+  for(let i=-5;i<=5;i++) box(sasanian,1.35,1.15,1.15,pale,i*3.1,27.0,0);
+  box(sasanian,38,.5,10,pale,0,28.0,0);
+  box(sasanian,35,.45,8.5,gold,0,28.48,0);
 
   // Ancient Persian skyline: flat terraces, crenellations and stepped roof crowns.
   const skyline = new THREE.Group(); root.add(skyline);
