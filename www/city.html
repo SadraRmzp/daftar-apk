@@ -167,7 +167,7 @@ const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...o})
 const stone=M(0xffffff,{map:stoneTex(1,1)}),light=M(0xf0d5a4),trim=M(0xdcb67c),dark=M(0x3b2026),gold=M(0xf0bc4e,{metalness:.65,roughness:.32}),teal=M(0x1f7a80,{roughness:.5}),wood=M(0x6a432b);
 for(const [material,asset] of [
   [stone,'sandstone'],[light,'limestone'],[trim,'plaster'],[gold,'bronze'],
-  [teal,'ceramic'],[wood,'oak'],[mudA,'terracotta'],[mudB,'terracotta'],[skinM,'skin']
+  [teal,'ceramic'],[wood,'oak']
 ])applyCinematicPbr(material,renderer,asset);
 const mk=(geo,mat,x=0,y=0,z=0,p=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!isMobile;m.receiveShadow=!isMobile;p.add(m);return m};
 const box=(w,h,d,mat,x,y,z,p)=>mk(new THREE.BoxGeometry(w,h,d),mat,x,y,z,p);
@@ -313,6 +313,7 @@ function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,25
   const mesh=mk(new THREE.PlaneGeometry(w,d,36,36),m,x,.72,z,p);mesh.rotation.x=-Math.PI/2;mesh.castShadow=false;waters.push({texture:t,material:m})}
 
 const mudA=M(0xc89266),mudB=M(0xb57c55),cloth=c=>M(c,{side:THREE.DoubleSide}),skinM=M(0xc98e65),green=M(0x4f8a3d,{flatShading:true}),wheat=M(0xe0b84e);
+applyCinematicPbr(mudA,renderer,'terracotta');applyCinematicPbr(mudB,renderer,'terracotta');applyCinematicPbr(skinM,renderer,'skin');
 const pedestrianObstacles=[];
 const addPedestrianObstacle=(x,z,hx,hz,minBuilt=0)=>pedestrianObstacles.push([x-hx,x+hx,z-hz,z+hz,minBuilt]);
 const pedestrianBlocked=(x,z,r=.46)=>pedestrianObstacles.some(b=>(info&&info.built>=b[4])&&x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3]);
@@ -1085,6 +1086,7 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const skin=M(0x9b694c,{roughness:.92}), skinLight=M(0xc58b66,{roughness:.9});
   const tunicMat=M(0x315d73,{roughness:.96}), mantleMat=M(0x24485b,{roughness:.98});
   const sashMat=M(0x963c37,{roughness:.9}), leatherMat=M(0x493027,{roughness:.94});
+  applyCinematicPbr(tunicMat,renderer,'woven');applyCinematicPbr(mantleMat,renderer,'silk');applyCinematicPbr(leatherMat,renderer,'leather');
   const bronzeMat=M(0xb97843,{metalness:.28,roughness:.62}), linenMat=M(0xd2b98c,{roughness:1});
   // Flared tunic profile replaces the primitive capsule torso.
   const tunicGeo=new THREE.LatheGeometry([
