@@ -111,7 +111,7 @@ export function createLivingWorld(scene, renderer) {
   const rippleGeo=new THREE.BufferGeometry(), rippleN=Math.floor(180*quality), ripplePos=new Float32Array(rippleN*3), ripplePhase=[];
   for(let i=0;i<rippleN;i++){const p=riverCurve.getPoint(r());ripplePos[i*3]=p.x+(r()-.5)*4;ripplePos[i*3+1]=.3+r()*.08;ripplePos[i*3+2]=p.z+(r()-.5)*4;ripplePhase.push(r()*Math.PI*2)}
   rippleGeo.setAttribute('position',new THREE.BufferAttribute(ripplePos,3));
-  const ripples=make(rippleGeo,new THREE.PointsMaterial({color:0xb6e5dc,size:.22,transparent:true,opacity:.65}),root);
+  const ripples=new THREE.Points(rippleGeo,new THREE.PointsMaterial({color:0xb6e5dc,size:.22,transparent:true,opacity:.65})); root.add(ripples);
 
   // Dense gardens: instanced trunks and crowns keep draw calls low on phones.
   const treeCount=Math.floor(150*quality), trunkGeo=new THREE.CylinderGeometry(.18,.28,2.5,7), crownGeo=new THREE.IcosahedronGeometry(1.65,1);
@@ -192,7 +192,7 @@ export function createLivingWorld(scene, renderer) {
   const moteN=Math.floor(120*quality), motePos=new Float32Array(moteN*3);
   for(let i=0;i<moteN;i++){motePos[i*3]=(r()-.5)*150;motePos[i*3+1]=2+r()*22;motePos[i*3+2]=(r()-.5)*150}
   const moteGeo=new THREE.BufferGeometry();moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
-  const motes=make(moteGeo,new THREE.PointsMaterial({color:0xffd88b,size:.16,transparent:true,opacity:.5,depthWrite:false}),root);
+  const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:0xffd88b,size:.16,transparent:true,opacity:.5,depthWrite:false})); root.add(motes);
 
   let elapsed=0, frameSkip=0;
   function update(time, dt, night=0) {
