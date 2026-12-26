@@ -229,7 +229,11 @@ stage([-37,28],g=>{box(14,.25,17,M(0x7a5236),-37,.12,28,g);for(let r=0;r<6;r++)f
 /* ۳ روستا */
 function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScalar(s);
   box(4.9,.45,4.3,mudB,0,.22,0,g);box(4.6,3,4,mudA,0,1.7,0,g);box(5.15,.28,4.55,trim,0,3.15,0,g);
-  const dome=ball(1.7,mudB,0,3.15,0,g,20);dome.scale.y=.75;
+  // Ancient Iranian flat roof with a stepped stone parapet; no dome silhouette.
+  box(4.85,.22,4.25,trim,0,3.3,0,g);
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    box(.22,.48,.22,light,sx*2.15,3.62,sz*1.82,g);
+  }
   // قاب سنگی درگاه و قوس ورودی
   box(1.35,2.05,.22,trim,0,1.08,2.08,g);box(.94,1.8,.12,dark,0,.95,2.22,g);
   const arch=mk(new THREE.TorusGeometry(.58,.12,8,24,Math.PI),gold,0,1.82,2.22,g);arch.rotation.z=Math.PI;
@@ -241,7 +245,11 @@ function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScala
   box(1.8,.22,.16,teal,0,2.65,2.08,g);box(5.25,.12,4.65,light,0,3.34,0,g)}
 stage([36,27],g=>{[[34,20,1,-.3],[41,25,.85,-.6],[33,31,.9,-.2],[42,34,1,-.5]].forEach(([x,z,s,r])=>house(x,z,s,g,r));for(let i=0;i<4;i++)person(37,27,[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c][i],3+i,4+i*.6,0,g)});
 /* ۴ آتشکده */
-stage([0,27],g=>{altar(-9,25,g);altar(9,25,g);box(7,.6,5,light,-19,.3,35,g);for(const a of[-2.5,2.5])for(const b of[-1.7,1.7])cyl(.3,.35,3.6,light,-19+a,2.4,35+b,g);box(7,.5,5,trim,-19,4.4,35,g);const d=ball(2.2,M(0x1f7a80,{roughness:.4}),-19,4.6,35,g,18);d.scale.y=.7;altar(-19,35,g,.2)});
+stage([0,27],g=>{altar(-9,25,g);altar(9,25,g);box(7,.6,5,light,-19,.3,35,g);for(const a of[-2.5,2.5])for(const b of[-1.7,1.7])cyl(.3,.35,3.6,light,-19+a,2.4,35+b,g);box(7,.5,5,trim,-19,4.4,35,g);// Open, columned fire-temple canopy with a stepped square cornice.
+  box(5.2,.28,4.4,trim,-19,4.55,35,g);
+  box(4.55,.18,3.8,gold,-19,4.79,35,g);
+  box(3.9,.22,3.2,light,-19,4.99,35,g);
+  altar(-19,35,g,.2)});
 /* ۵ باغ */
 const leaves=[];
 stage([-32,6],g=>{water(7,16,-32,6,g);water(7,16,32,6,g);for(let z=-20;z<=14;z+=5.5)for(const s of[-1,1]){cypress(s*26.5,z,rnd(6,9),g);if(z<-4)cypress(s*37.5,z,rnd(6,9),g)}
