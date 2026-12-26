@@ -101,7 +101,7 @@ import {createLivingWorld} from './city-world.js';
 
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.15:1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;
 document.body.prepend(renderer.domElement);
@@ -280,7 +280,7 @@ wood.bumpMap=heightTexture(77);wood.bumpScale=.075;
 tileTex(8,8).anisotropy=renderer.capabilities.getMaxAnisotropy();
 scene.environmentIntensity=.82;
 renderer.toneMappingExposure=1.08;
-sun.intensity=3.35;sun.shadow.mapSize.set(3072,3072);sun.shadow.radius=4;
+sun.intensity=3.35;sun.shadow.mapSize.set(innerWidth<700?1024:1536,innerWidth<700?1024:1536);sun.shadow.radius=2;
 sun.shadow.camera.left=-92;sun.shadow.camera.right=92;sun.shadow.camera.top=92;sun.shadow.camera.bottom=-92;
 sun.shadow.needsUpdate=true;
 function detailBox(p,w,h,d,mat,x,y,z){return box(w,h,d,mat,x,y,z,p)}
@@ -525,7 +525,7 @@ function apply(d){info=d;lineAt=0;
   for(let i=0;i<d.built;i++)if(i<fresh)stages[i].g.visible=true;else drop(stages[i].g);
   if(d.next)scaffold(d.built,d.have);
   events(d);if(d.creditors)for(const f of flags.slice(0,6))f.position.y-=1.8;
-  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*')}
+  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*');setTimeout(startLivingWorld,3200)}
 addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='city')apply(e.data)});
 
 /* دوربین: اول پیش دبیر، بعد کل سرزمین. سرزمین که بزرگ شود، دوربین عقب‌تر می‌رود */
@@ -544,7 +544,15 @@ function snapshot(){const p=camera.position.clone(),q=controls.target.clone();ca
 
 light_(0);
 // لایهٔ مستقل شهر زنده: محله‌ها، کاروانسرا، آبراه، باغ‌ها و جمعیت متحرک.
-const livingWorld=createLivingWorld(scene,renderer);
+// Build the optional city extension only after the core scene is visible.
+// This keeps first entry responsive and makes extension failures non-fatal.
+let livingWorld={update(){}},livingWorldStarted=false;
+function startLivingWorld(){
+  if(livingWorldStarted)return;
+  livingWorldStarted=true;
+  try{livingWorld=createLivingWorld(scene,renderer);}
+  catch(error){console.warn('Optional living-city layer skipped:',error);livingWorld={update(){}}}
+}
 const clock=new THREE.Clock();let fwT=0,slow=0,seen=0,ratio=renderer.getPixelRatio(),simTime=0;
 // گوشی ضعیف: اگر فریم‌ها کند شد، وضوح پله‌پله کم می‌شود
 function adapt(raw){if(raw>.5)return;slow+=raw;if(++seen<60)return;if(slow/seen>1/30&&ratio>1){ratio=Math.max(1,ratio-.25);renderer.setPixelRatio(ratio);composer.setPixelRatio(ratio)}seen=slow=0}
