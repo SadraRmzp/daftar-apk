@@ -66,6 +66,18 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 </head>
 <body>
 <div id="load">سرزمین دارد بیدار می‌شود…</div>
+<script>
+window.__cityBootError = '';
+function showCityBootError(reason) {
+  const message = String(reason && (reason.message || reason.reason || reason) || 'Unknown startup error').slice(0,240);
+  window.__cityBootError = message;
+  console.error('City startup failed:', reason);
+  const panel = document.getElementById('load');
+  if (panel) panel.textContent = 'سرزمین نتوانست راه‌اندازی شود. لطفاً برنامه را ببند و دوباره باز کن. کد خطا: ' + message;
+}
+window.addEventListener('error', event => showCityBootError(event.error || event.message));
+window.addEventListener('unhandledrejection', event => showCityBootError(event.reason));
+</script>
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
 <div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
@@ -632,7 +644,7 @@ $('#walkBtn').onclick=startWalk;$('#leave').onclick=endWalk;
   addEventListener('pointerup',e=>{if(look?.id===e.pointerId)look=null})}
 parent.postMessage({type:'ready'},'*');
 </script>
-<script>setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='سرزمین باز نشد. گوشی‌ات شاید گرافیک سه‌بعدی را پشتیبانی نمی‌کند.'},20000)</script>
+<script>setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.__cityBootError)l.textContent='راه‌اندازی سرزمین بیش از حد طول کشید. برنامه را ببند و دوباره باز کن؛ اگر تکرار شد، گزارش خطا را بفرست.'},20000)</script>
 <div id="asset-credit">مدل سه‌بعدی: Poly Haven · CC0</div>
 </body>
 </html>
