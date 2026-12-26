@@ -309,6 +309,9 @@ function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,25
   const mesh=mk(new THREE.PlaneGeometry(w,d,36,36),m,x,.72,z,p);mesh.rotation.x=-Math.PI/2;mesh.castShadow=false;waters.push({texture:t,material:m})}
 
 const mudA=M(0xc89266),mudB=M(0xb57c55),cloth=c=>M(c,{side:THREE.DoubleSide}),skinM=M(0xc98e65),green=M(0x4f8a3d,{flatShading:true}),wheat=M(0xe0b84e);
+const pedestrianObstacles=[];
+const addPedestrianObstacle=(x,z,hx,hz)=>pedestrianObstacles.push([x-hx,x+hx,z-hz,z+hz]);
+const pedestrianBlocked=(x,z,r=.46)=>pedestrianObstacles.some(b=>x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3]);
 const grp=(x=0,y=0,z=0,p=scene)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g};
 const cyl=(a,b,h,mat,x,y,z,p,n=12)=>mk(new THREE.CylinderGeometry(a,b,h,n),mat,x,y,z,p),cone=(r,h,mat,x,y,z,p,n=10)=>mk(new THREE.ConeGeometry(r,h,n),mat,x,y,z,p),ball=(r,mat,x,y,z,p,n=12)=>mk(new THREE.SphereGeometry(r,n,Math.max(6,n-4)),mat,x,y,z,p);
 
@@ -330,6 +333,9 @@ stage([-37,28],g=>{box(14,.25,17,M(0x7a5236),-37,.12,28,g);for(let r=0;r<6;r++)f
   cyl(.1,.1,3,wood,-37,1.5,28,g,6);box(2.4,.16,.16,wood,-37,2.6,28,g);ball(.42,wheat,-37,3.3,28,g);cone(.7,.5,M(0x6a3b2b),-37,3.8,28,g);person(-30,30,0x8a6a2f,1.5,5,0,g)});
 /* ۳ روستا */
 function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScalar(s);
+  const hx=Math.abs(Math.cos(ry))*2.58*s+Math.abs(Math.sin(ry))*2.28*s;
+  const hz=Math.abs(Math.sin(ry))*2.58*s+Math.abs(Math.cos(ry))*2.28*s;
+  addPedestrianObstacle(x,z,hx,hz);
   box(4.9,.45,4.3,mudB,0,.22,0,g);box(4.6,3,4,mudA,0,1.7,0,g);box(5.15,.28,4.55,trim,0,3.15,0,g);
   // Ancient Iranian flat roof with a stepped stone parapet; no dome silhouette.
   box(4.85,.22,4.25,trim,0,3.3,0,g);
@@ -409,14 +415,51 @@ stage([-32,6],g=>{
     }
   }
 });
-/* ۶ بازار */
-stage([20,33],g=>{const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<6;i++){const s=i<3?-1:1,x=s*(13+(i%3)*5),z=33;box(3.6,1,2,wood,x,.5,z,g);for(const a of[-1.7,1.7])cyl(.08,.08,3,wood,x+a,1.5,z+1,g,5);const r=box(4.2,.18,3.2,M(c[i%4]),x,3.1,z+.2,g);r.rotation.x=.18;for(let k=0;k<5;k++)ball(.3,M(c[(i+k)%4]),x+rnd(-1.4,1.4),1.25,z+rnd(-.6,.6),g,8);person(x,z+3,c[(i+1)%4],2,1,0,g)}
-  // Dedicated pedestrian lane keeps shoppers clear of the stall footprints.
-  for(let i=0;i<8;i++){const x=-21+i*6;person(x,43,[0x9c3d35,0x1f6f8b,0x9a743b,0x42664d][i%4],1.2,2.2,0,g,true)}
+/* ۶ بازار شهر؛ بیرون از باروی کاخ و در امتداد گذر عمومی */
+stage([20,33],g=>{
+  g.position.set(0,0,58);
+  const names=['نان سنگک','پارچه و دیبا','زرگری','سفال و کوزه','ادویه‌فروشی','میوه و خشکبار'];
+  const colors=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c,0x9b4931,0x4f7d43];
+  const labelMaterial=name=>{
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#241a16';ctx.fillRect(0,0,512,128);
+    ctx.strokeStyle='#e7bd70';ctx.lineWidth=7;ctx.strokeRect(4,4,504,120);
+    ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 43px Vazirmatn,Tahoma,sans-serif';ctx.fillStyle='#ffe5ad';ctx.fillText(name,256,66,470);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+  };
+  const breadGeo=new THREE.SphereGeometry(.34,10,8),fruitGeo=new THREE.SphereGeometry(.24,10,8);
+  const rollGeo=new THREE.CylinderGeometry(.16,.16,.78,10),jarGeo=new THREE.CylinderGeometry(.18,.25,.5,10);
+  const coinGeo=new THREE.CylinderGeometry(.2,.2,.055,12),ringGeo=new THREE.TorusGeometry(.2,.055,6,14);
+  for(let i=0;i<6;i++){
+    const x=(i%3-1)*8.5,z=(Math.floor(i/3)-.5)*9.5,c=colors[i];
+    addPedestrianObstacle(x,58+z,2.75,2.45);
+    box(4.8,.72,1.35,wood,x,.55,z+2.25,g);
+    for(const side of[-1,1]){
+      cyl(.075,.09,3.45,wood,x+side*2.05,1.72,z+2.25,g,8);
+      ball(.12,gold,x+side*2.05,3.48,z+2.25,g,8);
+    }
+    const canopy=box(4.7,.2,3.35,M(c,{roughness:.72}),x,3.15,z+.45,g);canopy.rotation.x=.12;
+    box(4.55,.09,.18,gold,x,3.02,z-1.23,g);
+    box(3.55,.76,.18,wood,x,4.05,z+3.0,g);
+    mk(new THREE.PlaneGeometry(3.28,.58),labelMaterial(names[i]),x,4.05,z+3.105,g);
+    const shelfZ=z+2.2;
+    if(i===0){for(let k=-1;k<=1;k++)mk(breadGeo,M(0xc58a45),x+k*.9,1.05,shelfZ,g).scale.set(1.05,.62,.75)}
+    if(i===1){for(let k=-1;k<=1;k++){const m=mk(rollGeo,M(0x285b78),x+k*.95,1.08,shelfZ,g);m.rotation.z=Math.PI/2}}
+    if(i===2){for(let k=-1;k<=1;k++){mk(ringGeo,M(0xdcb34e,{metalness:.62,roughness:.32}),x+k*.72,1.12,shelfZ,g);mk(coinGeo,M(0xdcb34e),x+k*.72+.25,1.02,shelfZ,g)}}
+    if(i===3){for(let k=-1;k<=1;k++)mk(jarGeo,M(0x9b4931),x+k*.9,1.1,shelfZ,g)}
+    if(i===4){for(let k=-1;k<=1;k++){mk(jarGeo,M(0xb65a28),x+k*.9,1.1,shelfZ,g);mk(fruitGeo,M(0xd1a33f),x+k*.9,1.42,shelfZ,g)}}
+    if(i===5){for(let k=-1;k<=1;k++)mk(fruitGeo,M([0x9b382e,0x6d8b3c,0xd5a33e][(k+1)%3]),x+k*.85,1.12,shelfZ,g)}
+  }
+  for(let i=0;i<8;i++)person(-21+i*6,12,[0x9c3d35,0x1f6f8b,0x9a743b,0x42664d][i%4],1.2,2.2,0,g,true);
 });
 /* ۷ دیوار و دروازه */
 const WZ=40;
-function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
+function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
+  const dx=(x2-x1)/L,dz=(z2-z1)/L;
+  addPedestrianObstacle((x1+x2)/2,(z1+z2)/2,Math.abs(dx)*L/2+Math.abs(dz)*1.0,Math.abs(dz)*L/2+Math.abs(dx)*1.0);
+  sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
 function tower(x,z,p){
   // A continuous Achaemenid-style square tower: no detached conical/minaret cap.
   sbox(5.4,9.2,5.4,x,4.6,z,p);
@@ -883,7 +926,17 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
   for(const c of clouds){const a=c.a;for(let i=0;i<a.count;i++){let y=a.getY(i)+c.vy*dt,x=a.getX(i)+Math.sin(t+i)*c.sway*dt;if(c.kind==='storm'){x+=dt*(14+i%9);if(x>70)x=-70}if(y<0)y=34;if(y>34)y=0;a.setXYZ(i,x,y,a.getZ(i))}a.needsUpdate=true}
   for(const f of fires){const dim=1-stormK*.6;f.f.forEach((m,i)=>{m.scale.y=(1+.25*Math.sin(t*(9+i*3)+f.s+i))*dim;m.rotation.z=.12*Math.sin(t*7+f.s+i)});f.l.intensity=(12+38*nightT)*(1+.18*Math.sin(t*13+f.s))*dim}
   for(const m of flags){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),gust=Math.sin(t*1.35+stormK*2)+.35*Math.sin(t*2.7+x*1.8);p.setZ(i,(Math.sin(x*2.4-t*(4+stormK*7))*.17+gust*.045)*x/1.3)}p.needsUpdate=true}
-  for(const h of people){h.a+=h.v*dt;h.g.position.set(h.x+Math.cos(h.a)*h.rx,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,h.z+Math.sin(h.a)*h.rz);if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.x=.12+gait*.32;h.arms[1].rotation.x=.12-gait*.32;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(Math.cos(h.a)*h.rx,-Math.sin(h.a)*h.rz);h.g.rotation.z=gait*.018;h.g.position.y+=Math.abs(gait)*.025}}
+  for(const h of people){
+    const oldA=h.a,step=h.v*dt;h.a+=step;
+    let px=h.x+Math.cos(h.a)*h.rx,pz=h.z+Math.sin(h.a)*h.rz;
+    if(pedestrianBlocked(px,pz,.42)){
+      h.a=oldA-step;h.v=-h.v;
+      px=h.x+Math.cos(h.a)*h.rx;pz=h.z+Math.sin(h.a)*h.rz;
+      if(pedestrianBlocked(px,pz,.42)){h.a=oldA;px=h.g.position.x;pz=h.g.position.z}
+    }
+    h.g.position.set(px,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,pz);
+    if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.x=.12+gait*.32;h.arms[1].rotation.x=.12-gait*.32;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(Math.cos(h.a)*h.rx,-Math.sin(h.a)*h.rz);h.g.rotation.z=gait*.018;h.g.position.y+=Math.abs(gait)*.025}
+  }
   foliage.forEach(f=>{f.mesh.rotation.z=Math.sin(t*.8+f.phase)*f.amp;f.mesh.rotation.x=Math.cos(t*.65+f.phase)*f.amp*.45});
   waters.forEach(w=>{w.texture.offset.y=t*.03;w.texture.offset.x=Math.sin(t*.3)*.04;if(w.material.userData.shader)w.material.userData.shader.uniforms.uTime.value=t});
   flying.forEach((k,i)=>{k.rotation.z=Math.sin(t*1.6+i)*.25;k.position.x+=Math.sin(t*.7+i)*dt*1.5});
@@ -962,6 +1015,12 @@ for(const [cx,cz,rotation] of bazaars){
     add(wx-hx,wx+hx,wz-hz,wz+hz);
   }
 }
+for(let i=0;i<6;i++){
+  const x=(i%3-1)*8.5,z=58+(Math.floor(i/3)-.5)*9.5;
+  add(x-2.75,x+2.75,z-2.45,z+2.45);
+}
+add(-54,-16,-4,28);add(39.5,76.5,24.5,61.5);
+pedestrianObstacles.forEach(b=>L.push(b));
 return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
@@ -1015,7 +1074,7 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
-  const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
+  const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x+.48>b[0]&&x-.48<b[1]&&z+.48>b[2]&&z-.48<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
   w.avatar.position.set(w.x,w.y,w.z); w.avatar.rotation.y=w.yaw+Math.PI;
   const travel=Math.hypot(dx,dz); w.n+=travel*2.2;

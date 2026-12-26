@@ -218,6 +218,7 @@ export function createLivingWorld(scene, renderer) {
   // Great Sasanian iwan: a monumental vaulted portal inspired by late antique Iranian palaces.
   // The arch is a real open masonry ring; the dark recessed opening creates strong architectural depth.
   const sasanian=new THREE.Group(); sasanian.name='Great Sasanian iwan'; sasanian.position.set(58,0,43); root.add(sasanian);
+  addCrowdObstacle(58,43,18.5,18.5);
   box(sasanian,35,27,8,sandstone,0,13.5,0);
   box(sasanian,37,1.0,9,pale,0,1,0);
   box(sasanian,36,.42,9.2,gold,0,5.2,-.12);
@@ -345,10 +346,49 @@ export function createLivingWorld(scene, renderer) {
   trunks.instanceMatrix.needsUpdate=true; crowns.instanceMatrix.needsUpdate=true; root.add(trunks,crowns);
 
   // Three open bazaar quarters spread through the city streets, not packed into the palace court.
-  const shopNames=['نان سنگک','پارچه و دیبا','زرگری','سفال و کوزه','ادویه‌فروشی','میوه و خشکبار',
-    'کتاب و کتیبه','آهنگری','فرش ایرانی','چرم و کفش','عطاری','ظروف مسی',
-    'غله و حبوبات','ابریشم','نجاری','شیرینی‌پزی','عطر و روغن','ابزار کشاورزی'];
+  const shopCatalog=[
+    {name:'نان سنگک',kind:'bread'},{name:'پارچه و دیبا',kind:'fabric'},{name:'زرگری',kind:'gold'},
+    {name:'سفال و کوزه',kind:'pottery'},{name:'ادویه‌فروشی',kind:'spice'},{name:'میوه و خشکبار',kind:'fruit'},
+    {name:'کتاب و کتیبه',kind:'books'},{name:'آهنگری',kind:'iron'},{name:'فرش ایرانی',kind:'carpet'},
+    {name:'چرم و کفش',kind:'leather'},{name:'عطاری',kind:'herbs'},{name:'ظروف مسی',kind:'copper'},
+    {name:'غله و حبوبات',kind:'grain'},{name:'ابریشم',kind:'silk'},{name:'نجاری',kind:'wood'},
+    {name:'شیرینی‌پزی',kind:'sweets'},{name:'عطر و روغن',kind:'perfume'},{name:'ابزار کشاورزی',kind:'tools'}
+  ];
   const bazaarCenters=[[-57,-18,-.34],[53,12,.48],[-4,-65,.08]];
+  const stockGeo={
+    loaf:new THREE.SphereGeometry(.32,10,8),jar:new THREE.CylinderGeometry(.19,.24,.52,10),
+    roll:new THREE.CylinderGeometry(.16,.16,.68,10),fruit:new THREE.SphereGeometry(.22,10,8),
+    coin:new THREE.CylinderGeometry(.19,.19,.055,12),pot:new THREE.CylinderGeometry(.19,.28,.48,10),
+    book:new THREE.BoxGeometry(.42,.12,.32),ingot:new THREE.BoxGeometry(.38,.16,.22),
+    carpet:new THREE.BoxGeometry(.56,.12,.38),box:new THREE.BoxGeometry(.38,.3,.3),
+    ring:new THREE.TorusGeometry(.19,.055,6,14),bottle:new THREE.CylinderGeometry(.11,.16,.42,9),
+    handle:new THREE.CylinderGeometry(.035,.045,.72,7)
+  };
+  const stockMat={
+    bread:mat(0xc58a45),fabric:mat(0x285b78),gold:mat(0xdcb34e,.3,{metalness:.65}),
+    pottery:mat(0x9b4931),spice:mat(0xb65a28),fruit:mat(0x8c3d31),
+    books:mat(0x67452e),iron:mat(0x59636a,.42,{metalness:.55}),carpet:mat(0x8e3540),
+    leather:mat(0x68442d),herbs:mat(0x4d7041),copper:mat(0xb97843,.38,{metalness:.48}),
+    grain:mat(0xc6a15b),silk:mat(0x4e6f91),wood:mat(0x805432),
+    sweets:mat(0xe4b65d),perfume:mat(0x277b78),tools:mat(0x687078,.4,{metalness:.58})
+  };
+  function addShopStock(parent,x,z,kind){
+    box(parent,4.35,.42,1.12,wood,x,.72,z+4.25);
+    const put=(geo,material,px,py,pz,sx=1,sy=1,sz=1,rz=0)=>{
+      const item=make(geo,material,parent,px,py,pz);item.scale.set(sx,sy,sz);item.rotation.z=rz;return item;
+    };
+    const m=stockMat[kind], positions=[x-1.25,x,x+1.25];
+    if(kind==='bread')positions.forEach((px,i)=>put(stockGeo.loaf,m,px,1.06,z+4.18,.95,.58,.72,i%2?.2:-.12));
+    else if(kind==='fabric'||kind==='silk')positions.forEach((px,i)=>put(stockGeo.roll,m,px,1.1,z+4.18,.95,.95,.95,Math.PI/2));
+    else if(kind==='gold')positions.forEach((px,i)=>{put(stockGeo.ring,m,px,1.05,z+4.18);put(stockGeo.coin,m,px+.28,1.0,z+4.18)});
+    else if(kind==='pottery'||kind==='copper'||kind==='perfume')positions.forEach((px,i)=>put(kind==='perfume'?stockGeo.bottle:stockGeo.pot,m,px,1.12,z+4.18,1,1,1));
+    else if(kind==='spice'||kind==='herbs'||kind==='grain')positions.forEach((px,i)=>{put(stockGeo.jar,m,px,1.1,z+4.18);put(stockGeo.fruit,kind==='herbs'?leaf:stockMat.spice,px,1.4,z+4.18,.65,.42,.65)});
+    else if(kind==='fruit'||kind==='sweets')positions.forEach((px,i)=>put(stockGeo.fruit,m,px,1.1,z+4.18,1,.85,1));
+    else if(kind==='books')positions.forEach((px,i)=>put(stockGeo.book,m,px,1.0+i*.04,z+4.18,1,1,1,i*.08));
+    else if(kind==='iron'||kind==='tools')positions.forEach((px,i)=>{put(stockGeo.ingot,m,px,1.0,z+4.18);put(stockGeo.handle,wood,px+.28,1.15,z+4.18,1,1,1,.12)});
+    else if(kind==='carpet')positions.forEach((px,i)=>put(stockGeo.carpet,m,px,1.0,z+4.18,1.2,1.3,1.15));
+    else if(kind==='leather'||kind==='wood')positions.forEach((px,i)=>put(stockGeo.box,m,px,1.1,z+4.18,1.1,1,1));
+  }
   const awningColors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
   function shopLabel(name) {
     const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=128;
@@ -366,6 +406,9 @@ export function createLivingWorld(scene, renderer) {
     quarter.position.set(cx,0,cz); quarter.rotation.y=rotation; root.add(quarter);
     for(let i=0;i<6;i++) {
       const x=(i%3-1)*8.2, z=(Math.floor(i/3)-.5)*9.2;
+      const hx=Math.abs(Math.cos(rotation))*3.3+Math.abs(Math.sin(rotation))*2.9+.35;
+      const hz=Math.abs(Math.sin(rotation))*3.3+Math.abs(Math.cos(rotation))*2.9+.35;
+      addCrowdObstacle(cx+x*Math.cos(rotation)+z*Math.sin(rotation),cz-x*Math.sin(rotation)+z*Math.cos(rotation),hx,hz);
       box(quarter,6.6,4.5,5.8,sandstone,x,2.25,z);
       box(quarter,7,.35,6.2,pale,x,4.6,z);
       const awning=make(new THREE.BoxGeometry(6.7,.18,4.6),mat(awningColors[(i+district)%4],.7),quarter,x,5.0,z+2.8);
@@ -374,7 +417,8 @@ export function createLivingWorld(scene, renderer) {
       arch(quarter,x,0,z+3.0,3.4,3.8,.22,lapis);
       const sign=box(quarter,3.45,.82,.22,gold,x,3.8,z+3.12);
       sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
-      const label=make(new THREE.PlaneGeometry(3.18,.62),shopLabel(shopNames[district*6+i]),quarter,x,3.8,z+3.245);
+      const label=make(new THREE.PlaneGeometry(3.18,.62),shopLabel(shopCatalog[district*6+i].name),quarter,x,3.8,z+3.245);
+      addShopStock(quarter,x,z,shopCatalog[district*6+i].kind);
       if(!isMobile || i%3===0) {
         const lamp=new THREE.PointLight(0xffb45c,isMobile?.42:2.8,isMobile?8:12,2);
         lamp.position.set(x,4.1,z+1.8); quarter.add(lamp); lanterns.push(lamp);
@@ -382,8 +426,12 @@ export function createLivingWorld(scene, renderer) {
     }
   }
 
+  // Collision volumes for the fixed bazaar buildings and monumental public structures.
+  const crowdObstacles=[];
+  const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
   // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
   const inn=new THREE.Group(); inn.position.set(-35,0,12); root.add(inn);
+  addCrowdObstacle(-35,12,18.5,15.5);
   box(inn,37,1.1,31,sandstone,0,.55,0);
   box(inn,34,8,2.2,pale,0,4,-14.5); box(inn,34,8,2.2,pale,0,4,14.5);
   box(inn,2.2,8,26,pale,-16,4,0); box(inn,2.2,8,26,pale,16,4,0);
@@ -542,8 +590,17 @@ export function createLivingWorld(scene, renderer) {
           crowdCullPoint.set(cx,1,cz); c.g.visible=cameraPosition.distanceToSquared(crowdCullPoint)<19000;
         }
         if(!c.g.visible) continue;
-        c.angle += dt*c.speed*(c.route===0?1:-1);
-        const x=Math.cos(c.angle)*c.routeRadius, z=Math.sin(c.angle)*c.routeRadius;
+        const step=dt*c.speed*(c.route===0?1:-1), oldAngle=c.angle;
+        let nextAngle=oldAngle+step;
+        let x=Math.cos(nextAngle)*c.routeRadius, z=Math.sin(nextAngle)*c.routeRadius;
+        const blocked=(px,pz)=>crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
+        if(blocked(x,z)){
+          nextAngle=oldAngle-step*1.5;
+          x=Math.cos(nextAngle)*c.routeRadius;z=Math.sin(nextAngle)*c.routeRadius;
+          if(blocked(x,z)){nextAngle=oldAngle;x=Math.cos(oldAngle)*c.routeRadius;z=Math.sin(oldAngle)*c.routeRadius;}
+          else c.speed=-c.speed;
+        }
+        c.angle=nextAngle;
         c.g.position.set(x,0,z); c.g.rotation.y=-c.angle+(c.route%2?Math.PI:0);
         const gait=Math.sin(time*5+c.phase);
         c.arms[0].rotation.x=gait*(c.detailed?.3:.35); c.arms[1].rotation.x=-gait*(c.detailed?.3:.35);
