@@ -26,29 +26,76 @@ export function createLivingWorld(scene, renderer) {
   };
   const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
   const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
-  // Ancient Persian royal citadel: stone platform, Apadana-like columns and winged-disk relief.
-  const citadel = new THREE.Group(); citadel.name='Ancient Persian royal citadel'; citadel.position.set(108,0,58); root.add(citadel);
-  box(citadel,42,2.2,32,sandstone,0,1.1,0);
-  box(citadel,39,.7,29,pale,0,2.55,0);
+  // Monumental Achaemenid Apadana: broad terrace, ceremonial stair and double-bull capitals.
+  const citadel = new THREE.Group(); citadel.name='Achaemenid Apadana palace'; citadel.position.set(108,0,58); root.add(citadel);
+  box(citadel,46,2.2,36,sandstone,0,1.1,0);
+  box(citadel,43,.7,33,pale,0,2.55,0);
+  // Deep, layered terrace courses and a continuous carved-looking frieze.
+  box(citadel,44,.32,1.0,gold,0,1.9,-17.2);
+  box(citadel,44,.32,1.0,gold,0,1.9,17.2);
+  box(citadel,1.0,.32,34,gold,-22.2,1.9,0);
+  box(citadel,1.0,.32,34,gold,22.2,1.9,0);
+  const columnPositions=[];
   for(const z of [-11,0,11]) for(let x=-15;x<=15;x+=7.5) {
+    columnPositions.push([x,z]);
     cylinder(citadel,.72,.92,10,pale,x,7.5,z,16);
     cylinder(citadel,1.12,1.12,.55,gold,x,12.7,z,16);
+    cylinder(citadel,1.02,1.02,.22,pale,x,12.98,z,16);
     box(citadel,2.2,.65,2.2,pale,x,13.25,z);
   }
-  box(citadel,36,1.2,2.4,pale,0,14.1,-13);
-  box(citadel,36,1.2,2.4,pale,0,14.1,13);
-  // Monumental stair and gate
-  for(let i=0;i<8;i++) box(citadel,18-i*.8,.38,5,pale,0,3.0+i*.38,18-i*1.35);
+  // Triple architrave lines align with all three column rows.
+  for(const z of [-11,0,11]) {
+    box(citadel,36,1.2,2.4,pale,0,14.1,z);
+    box(citadel,37,.22,2.7,gold,0,14.82,z);
+  }
+  // Flat roof terrace, edged by a stepped stone cornice (no dome or later-period silhouette).
+  box(citadel,41,.75,31,sandstone,0,15.28,0);
+  box(citadel,42,.22,32,pale,0,15.78,0);
+  box(citadel,43,.18,33,gold,0,15.98,0);
+  // Instanced paired bull-head motifs keep the repeated Achaemenid capitals inexpensive.
+  const bullHeadGeo=new THREE.SphereGeometry(1,10,8);
+  const bullHeadMesh=new THREE.InstancedMesh(bullHeadGeo,pale,columnPositions.length*2);
+  const hornGeo=new THREE.ConeGeometry(.22,.85,7);
+  const hornMesh=new THREE.InstancedMesh(hornGeo,gold,columnPositions.length*4);
+  const bullMuzzleGeo=new THREE.SphereGeometry(1,8,6);
+  const muzzleMesh=new THREE.InstancedMesh(bullMuzzleGeo,sandstone,columnPositions.length*2);
+  const bullDummy=new THREE.Object3D();
+  let headIndex=0,hornIndex=0,muzzleIndex=0;
+  for(const [x,z] of columnPositions) for(const direction of [-1,1]) {
+    bullDummy.position.set(x,14.55,z+direction*.78);
+    bullDummy.rotation.set(0,direction===1?0:Math.PI,0);
+    bullDummy.scale.set(.52,.42,.68); bullDummy.updateMatrix(); bullHeadMesh.setMatrixAt(headIndex++,bullDummy.matrix);
+    bullDummy.position.set(x,14.48,z+direction*1.22);
+    bullDummy.scale.set(.28,.23,.32); bullDummy.updateMatrix(); muzzleMesh.setMatrixAt(muzzleIndex++,bullDummy.matrix);
+    for(const side of [-1,1]) {
+      bullDummy.position.set(x+side*.36,14.92,z+direction*.72);
+      bullDummy.rotation.set(0,0,side*.34);
+      bullDummy.scale.set(1,1,1); bullDummy.updateMatrix(); hornMesh.setMatrixAt(hornIndex++,bullDummy.matrix);
+    }
+  }
+  bullHeadMesh.instanceMatrix.needsUpdate=true; hornMesh.instanceMatrix.needsUpdate=true; muzzleMesh.instanceMatrix.needsUpdate=true;
+  citadel.add(bullHeadMesh,hornMesh,muzzleMesh);
+  // Monumental ceremonial stair with broad cheek walls and repeated shallow treads.
+  for(let i=0;i<10;i++) box(citadel,23-i*.55,.34,5.6,pale,0,3.0+i*.34,19-i*1.25);
+  for(const x of [-12.2,12.2]) {
+    box(citadel,.8,1.1,13,sandstone,x,4.0,13.2);
+    for(let i=0;i<5;i++) box(citadel,.95,.18,1.0,gold,x,3.25+i*.34,17-i*.95);
+  }
   for(const x of [-7,7]) {
-    cylinder(citadel,.9,1.2,8,pale,x,7, -15,16);
+    cylinder(citadel,.9,1.2,8,pale,x,7,-15,16);
     cylinder(citadel,1.4,1.4,.65,gold,x,11.3,-15,16);
   }
-  // Winged-disk inspired emblem, kept as a restrained stone relief.
-  const emblem=make(new THREE.CircleGeometry(2.0,24),gold,citadel,0,10.8,-16.3);
+  // Winged-disk inspired relief and low-relief processional frieze panels.
+  const emblem=make(new THREE.CircleGeometry(2.0,24),gold,citadel,0,10.8,-18.3);
   emblem.rotation.x=-Math.PI/2;
   for(const side of [-1,1]) {
-    const wing=make(new THREE.BoxGeometry(4.4,.16,.75),pale,citadel,side*3.1,10.8,-16.1);
+    const wing=make(new THREE.BoxGeometry(4.4,.16,.75),pale,citadel,side*3.1,10.8,-18.1);
     wing.rotation.y=side*.12;
+  }
+  for(let i=0;i<9;i++) {
+    const px=-17+i*4.25;
+    box(citadel,2.2,.72,.12,gold,px,4.5,-18.15);
+    box(citadel,1.55,.38,.16,pale,px,4.5,-18.25);
   }
   const citizens = [], lanterns = [], clouds = [];
   const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
