@@ -1083,7 +1083,7 @@ const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);
 
-add(-54,-16,-4,28);add(39.5,76.5,24.5,61.5);
+// Legacy oversized rectangles blocked whole neighborhoods; precise registered footprints above replace them.
 pedestrianObstacles.forEach(b=>{if(info&&info.built>=b[4])L.push(b.slice(0,4))});
 return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
