@@ -108,8 +108,9 @@ import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 
 
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.15:1.5));renderer.setSize(innerWidth,innerHeight);
+const isMobile=innerWidth<700;
+const renderer=new THREE.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.0:1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;
 document.body.prepend(renderer.domElement);
@@ -136,8 +137,8 @@ hdriLoader.load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal
   catch(err){console.warn('HDRI fallback active',err);hdr.dispose();pmrem.dispose()}
 },undefined,err=>{console.warn('Online HDRI unavailable; using built-in sky',err);pmrem.dispose()});
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.35,.5,.86);composer.addPass(bloom);
-const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null},darkness:{value:.16}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float darkness;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5));float shade=1.0-smoothstep(.28,.78,d)*darkness;c.rgb*=shade;gl_FragColor=c;}'});composer.addPass(vignette);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.35,.5,.86);if(!isMobile){composer.addPass(bloom);}
+const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null},darkness:{value:.16}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float darkness;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5));float shade=1.0-smoothstep(.28,.78,d)*darkness;c.rgb*=shade;gl_FragColor=c;}'});if(!isMobile)composer.addPass(vignette);composer.addPass(new OutputPass());
 
 /* آسمان */
 const skyU={top:{value:new THREE.Color()},mid:{value:new THREE.Color()},low:{value:new THREE.Color()},sunDir:{value:V(-.5,.18,-.8).normalize()},sunC:{value:new THREE.Color()},night:{value:0},time:{value:0}};
@@ -151,7 +152,7 @@ vec3 g=floor(d*190.);float st=step(.9965,h(g))*(.6+.4*sin(time*2.+h(g.yzx)*30.))
 gl_FragColor=vec4(c,1.);}`})));
 const hemi=new THREE.HemisphereLight(0xffffff,0x6b4030,1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,3);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<700?1024:2048,innerWidth<700?1024:2048);
-Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:240});sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun);
+Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:240});sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=isMobile?1:2;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;scene.add(sun);
 
 /* بافت‌ها */
 function tex(w,h,draw,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
@@ -309,11 +310,18 @@ function tileBand(p,x,y,z,w,h){
   m.castShadow=false;return m;
 }
 function addDome(p,x,y,z,r,material=teal){
-  const dome=mk(new THREE.SphereGeometry(r,40,24,0,Math.PI*2,0,Math.PI/2),material,x,y,z,p);
-  dome.scale.y=1.18;
-  cyl(r*.09,r*.12,r*.38,gold,x,y+r*1.17,z,p,12);
-  ball(r*.12,gold,x,y+r*1.38,z,p,12);
-  return dome;
+  // Replace the legacy blue dome silhouette with a stepped, square-cut ancient Iranian roof.
+  const tiers=[1,.76,.52], heights=[.22,.2,.18];
+  let yy=y;
+  tiers.forEach((scale,i)=>{
+    const size=r*2*scale, hh=Math.max(.28,r*heights[i]);
+    detailBox(p,size,hh,size,material,x,yy+hh/2,z);
+    detailBox(p,size*1.04,.09,size*1.04,gold,x,yy+hh+.045,z);
+    yy+=hh+.09;
+  });
+  const altar=detailBox(p,r*.42,r*.5,r*.42,gold,x,yy+r*.25,z);
+  altar.castShadow=false;
+  return altar;
 }
 function addPersianCourtyard(p,x,z,w,d,y){
   const floor=detailBox(p,w,.16,d,M(0xffffff,{map:tileTex(w/5,d/5),roughness:.55}),x,y,z);
@@ -382,7 +390,7 @@ function addCityArchitecture(){
     capital.rotation.y=Math.PI/4;
     for(let k=-1;k<=1;k++)detailBox(hall,.18,.18,1.9,gold,x+k*.55,9.78,z);
   }
-  // کاخ: قوس‌های عمیق، کاشی‌کاری، گنبد و رواق
+  // کاخ شاهنشاهی: قوس‌های عمیق، کاشی‌کاری، بام پلکانی و رواق
   const palace=stages[9].g;
   addDome(palace,-4,10.7,-15,3.45,M(0x176d78,{roughness:.32,metalness:.28}));
   addPersianCourtyard(palace,-4,-7.2,23,5,0.12);
@@ -404,7 +412,7 @@ function addCityArchitecture(){
     const muq=mk(new THREE.ConeGeometry(.42,.85,4),gold,-11+i*2.35,10.65,-9.7,palace);
     muq.rotation.y=Math.PI/4;muq.rotation.z=Math.PI;
   }
-  // تاج و مناره‌های برج شاهنشاهی
+  // تاج پلکانی و آتشدان‌های سنگیِ برج شاهنشاهی
   const citadel=stages[11].g;
   addDome(citadel,0,22.1,0,4.5,M(0x176c83,{roughness:.28,metalness:.3}));
   for(let i=0;i<8;i++){
