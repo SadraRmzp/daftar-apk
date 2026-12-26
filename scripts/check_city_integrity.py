@@ -24,7 +24,7 @@ require("vendorSpots.push({quarter,x,z,district" in world and "const vendors=[]"
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
         "shopkeeper population and animation must be measured by runtime diagnostics")
-require("createExpressiveFace(g" in world and "faceCount:citizens.length+vendors.length" in world,
+require("createExpressiveFace(g" in world and "faceCount:citizens.filter(c=>!!c.face).length+vendors.length" in world,
         "every market attendant and citizen should receive an expressive face rig")
 require("skinMap,bumpMap,geo" in world and "bumpScale:.012" in world,
         "high detail skin material should include procedural pore and bump texture")
