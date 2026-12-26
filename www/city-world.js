@@ -72,6 +72,16 @@ export function createLivingWorld(scene, renderer) {
     box(citadel,2.2,.65,2.2,pale,x,13.25,z);
   }
   // Triple architrave lines align with all three column rows.
+  // Fine vertical fluting is instanced as one draw call instead of dozens of separate meshes.
+  const fluteGeo=new THREE.CylinderGeometry(.035,.035,8.5,5);
+  const fluteMesh=new THREE.InstancedMesh(fluteGeo,mat(0x9d7958,.95),columnPositions.length*8);
+  const fluteDummy=new THREE.Object3D(); let fluteIndex=0;
+  for(const [x,z] of columnPositions) for(let k=0;k<8;k++) {
+    const a=k*Math.PI/4;
+    fluteDummy.position.set(x+Math.cos(a)*.79,7.5,z+Math.sin(a)*.79);
+    fluteDummy.updateMatrix(); fluteMesh.setMatrixAt(fluteIndex++,fluteDummy.matrix);
+  }
+  fluteMesh.instanceMatrix.needsUpdate=true; citadel.add(fluteMesh);
   for(const z of [-11,0,11]) {
     box(citadel,36,1.2,2.4,pale,0,14.1,z);
     box(citadel,37,.22,2.7,gold,0,14.82,z);
@@ -189,9 +199,12 @@ export function createLivingWorld(scene, renderer) {
         win.material.emissive=new THREE.Color(0x0b2637); win.material.emissiveIntensity=.08;
       }
     }
+    // Restrained pilasters and a continuous belt course give the masonry real depth.
+    for(const side of [-1,1]) box(g,.38,h*.82,.42,pale,side*w*.39,h*.49,d/2+.03);
+    box(g,w*1.015,.22,d*1.015,gold,0,h*.72,0);
     if(i%4===0) {
       box(g,w*.5,.35,d*.5,copper,0,h+.15,0);
-      dome(g,0,0,w*.34,w*.43,turquoise);
+      const crown=dome(g,0,0,w*.34,w*.43,turquoise); crown.position.y=h+.25;
       cylinder(g,.22,.38,3,gold,0,h+2.5,0,10);
       make(new THREE.ConeGeometry(.32,1,8),gold,g,0,h+4.4,0);
     } else {
@@ -212,8 +225,10 @@ export function createLivingWorld(scene, renderer) {
     }
     if(i%6===0) {
       for(const side of [-1,1]) {
-        cylinder(g,2.15,2.6,11,pale,side*7,5.5,0,12);
-        dome(g,side*7,0,2.2,2.6,turquoise);
+        box(g,5.2,11,5.2,pale,side*7,5.5,0);
+        box(g,6,.65,6,pale,side*7,11.3,0);
+        for(let q=-1;q<=1;q++) box(g,.8,1.0,1.0,pale,side*7+q*1.7,12.1,0);
+        const towerCrown=dome(g,side*7,0,2.2,2.6,turquoise); towerCrown.position.y=11.7;
         make(new THREE.ConeGeometry(.48,2,8),gold,g,side*7,14,0);
       }
       arch(g,0,0,1.52,7,6,1.1,lapis);
@@ -287,13 +302,15 @@ export function createLivingWorld(scene, renderer) {
     arch(inn,x,1.1,-13.3,3.7,5.8,.5,lapis); arch(inn,x,1.1,13.3,3.7,5.8,.5,lapis);
   }
   for(const x of [-16,16]) for(const z of [-14.5,14.5]) {
-    cylinder(inn,1.7,2.0,10,sandstone,x,5,z,12); dome(inn,x,z,1.8,2.1,turquoise);
-    make(new THREE.ConeGeometry(.3,1.5,8),gold,inn,x,11,z);
+    box(inn,4.2,10,4.2,sandstone,x,5,z);
+    box(inn,4.8,.55,4.8,pale,x,10.25,z);
+    const arcadeCrown=dome(inn,x,z,1.8,2.1,turquoise); arcadeCrown.position.y=10.5;
+    make(new THREE.ConeGeometry(.3,1.5,8),gold,inn,x,11.7,z);
   }
   cylinder(inn,4.2,4.8,.7,pale,0,1.5,0,24);
   cylinder(inn,3.7,3.7,.12,waterMat,0,1.92,0,24);
   cylinder(inn,.42,.65,2.5,pale,0,3.1,0,12);
-  dome(inn,0,0,1.5,.9,turquoise);
+  const fountainCrown=dome(inn,0,0,1.5,.9,turquoise); fountainCrown.position.y=4.35;
 
   // Citizens are simple rigged silhouettes with cloth, headwear, gait and purposeful routes.
   const skin=mat(0x9b694c), cloths=[mat(0x8e3540),mat(0x315d73),mat(0x9a743b),mat(0x42664d),mat(0xddd0b0)];
@@ -385,7 +402,11 @@ export function createLivingWorld(scene, renderer) {
       const m=moteGeo.attributes.position;
       for(let i=0;i<moteN;i++) m.setY(i,2+((m.getY(i)-2+dt*(.45+(i%5)*.12))%22));
       m.needsUpdate=true;
-      lanterns.forEach((l,i)=>{l.intensity=2.2+night*(5+Math.sin(time*2+i)*.6);});
+      lanterns.forEach((l,i)=>{
+        l.intensity=isMobile
+          ? .42+night*(.72+Math.sin(time*2+i)*.08)
+          : 2.2+night*(5+Math.sin(time*2+i)*.6);
+      });
       motes.material.opacity=.18+night*.38;
     }
     waterMat.opacity=.82+Math.sin(time*1.3)*.035;
