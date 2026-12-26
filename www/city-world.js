@@ -19,9 +19,10 @@ export function createLivingWorld(scene, renderer) {
   const gold = mat(0xe3b85e, .3, { metalness: .58 });
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
+  const isMobile = typeof innerWidth !== 'undefined' && innerWidth < 700;
   const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
   const make = (g, m, p, x=0, y=0, z=0) => {
-    const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=true; o.receiveShadow=true; p.add(o); return o;
+    const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=!isMobile; o.receiveShadow=!isMobile; p.add(o); return o;
   };
   const box = (p,w,h,d,m,x,y,z) => make(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
   const cylinder = (p,rt,rb,h,m,x,y,z,n=12) => make(new THREE.CylinderGeometry(rt,rb,h,n),m,p,x,y,z);
@@ -172,7 +173,7 @@ export function createLivingWorld(scene, renderer) {
     arch(market,x,0,z+3.0,3.4,3.8,.22,lapis);
     const sign=box(market,2.4,.7,.18,gold,x,3.7,z+(row?3.05:-3.05));
     sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
-    const lamp=new THREE.PointLight(0xffb45c,3.5,13,2); lamp.position.set(x,4.1,z); market.add(lamp); lanterns.push(lamp);
+    const lamp=new THREE.PointLight(0xffb45c,isMobile?1.1:3.5,13,2); lamp.position.set(x,4.1,z); market.add(lamp); lanterns.push(lamp);
   }
 
   // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
