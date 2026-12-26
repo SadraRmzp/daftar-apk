@@ -1,5 +1,186 @@
 import * as THREE from 'three';
 
+let sharedFaceResources=null;
+const sharedFaceMaterials=new Map();
+
+function getFaceResources(){
+  if(sharedFaceResources)return sharedFaceResources;
+  const skinCanvas=document.createElement('canvas');skinCanvas.width=skinCanvas.height=512;
+  const skinCtx=skinCanvas.getContext('2d');
+  const skinGrad=skinCtx.createLinearGradient(0,0,512,512);
+  skinGrad.addColorStop(0,'#e1c0a7');skinGrad.addColorStop(.52,'#c99c80');skinGrad.addColorStop(1,'#e8c6ae');
+  skinCtx.fillStyle=skinGrad;skinCtx.fillRect(0,0,512,512);
+  let seed=0x5a17c9e3;
+  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<5200;i++){
+    const x=rand()*512,y=rand()*512,r=.35+rand()*1.25;
+    skinCtx.fillStyle=rand()>.52?'rgba(255,235,216,.10)':'rgba(91,52,39,.055)';
+    skinCtx.beginPath();skinCtx.arc(x,y,r,0,Math.PI*2);skinCtx.fill();
+  }
+  for(let i=0;i<160;i++){
+    const x=rand()*512,y=rand()*512;
+    skinCtx.fillStyle='rgba(137,73,55,.045)';skinCtx.beginPath();skinCtx.arc(x,y,.8+rand()*1.2,0,Math.PI*2);skinCtx.fill();
+  }
+  const skinMap=new THREE.CanvasTexture(skinCanvas);skinMap.colorSpace=THREE.SRGBColorSpace;
+  skinMap.wrapS=skinMap.wrapT=THREE.RepeatWrapping;skinMap.anisotropy=4;
+
+  const bumpCanvas=document.createElement('canvas');bumpCanvas.width=bumpCanvas.height=256;
+  const bumpCtx=bumpCanvas.getContext('2d');bumpCtx.fillStyle='#808080';bumpCtx.fillRect(0,0,256,256);
+  for(let i=0;i<3200;i++){
+    const x=rand()*256,y=rand()*256,v=rand()>.5?'rgba(255,255,255,.16)':'rgba(0,0,0,.14)';
+    bumpCtx.fillStyle=v;bumpCtx.beginPath();bumpCtx.arc(x,y,.35+rand()*.9,0,Math.PI*2);bumpCtx.fill();
+  }
+  const bumpMap=new THREE.CanvasTexture(bumpCanvas);bumpMap.wrapS=bumpMap.wrapT=THREE.RepeatWrapping;
+
+  const geo={
+    head:new THREE.SphereGeometry(.32,48,32),
+    jaw:new THREE.SphereGeometry(.225,32,24),
+    cheek:new THREE.SphereGeometry(.125,28,20),
+    ear:new THREE.SphereGeometry(.09,24,18),
+    earInner:new THREE.SphereGeometry(.052,20,14),
+    eyeSocket:new THREE.SphereGeometry(.071,24,18),
+    eyeWhite:new THREE.SphereGeometry(.056,28,20),
+    iris:new THREE.SphereGeometry(.033,24,18),
+    pupil:new THREE.SphereGeometry(.018,20,16),
+    glint:new THREE.SphereGeometry(.0085,16,12),
+    brow:new THREE.CapsuleGeometry(.014,.11,4,10),
+    lid:new THREE.TorusGeometry(.061,.007,7,28,Math.PI),
+    noseBridge:new THREE.CapsuleGeometry(.031,.12,5,12),
+    noseTip:new THREE.SphereGeometry(.052,24,18),
+    nostril:new THREE.SphereGeometry(.014,16,10),
+    mouth:new THREE.SphereGeometry(.052,24,16),
+    lip:new THREE.CapsuleGeometry(.012,.06,4,10),
+    hairCap:new THREE.SphereGeometry(.333,40,28,0,Math.PI*2,0,Math.PI*.61),
+    curl:new THREE.SphereGeometry(1,14,10),
+    beard:new THREE.LatheGeometry([
+      new THREE.Vector2(.025,-.43),new THREE.Vector2(.09,-.4),new THREE.Vector2(.15,-.31),
+      new THREE.Vector2(.19,-.19),new THREE.Vector2(.18,-.08),new THREE.Vector2(.13,.01),
+      new THREE.Vector2(.06,.055)
+    ],28),
+    moustache:new THREE.SphereGeometry(.06,20,14)
+  };
+  sharedFaceResources={skinMap,bumpMap,geo};
+  return sharedFaceResources;
+}
+
+function faceMaterial(kind,color=0xffffff){
+  const key=kind+':'+Number(color).toString(16);
+  if(sharedFaceMaterials.has(key))return sharedFaceMaterials.get(key);
+  const a=getFaceResources();
+  let material;
+  if(kind==='skin'){
+    material=new THREE.MeshPhysicalMaterial({
+      color,map:a.skinMap,bumpMap:a.bumpMap,bumpScale:.012,
+      roughness:.76,metalness:0,clearcoat:.065,clearcoatRoughness:.72
+    });
+  }else if(kind==='skinLight'){
+    material=new THREE.MeshPhysicalMaterial({
+      color,map:a.skinMap,bumpMap:a.bumpMap,bumpScale:.008,
+      roughness:.72,clearcoat:.08,clearcoatRoughness:.7
+    });
+  }else if(kind==='skinShade'){
+    material=new THREE.MeshStandardMaterial({color,roughness:.88});
+  }else if(kind==='hair'){
+    material=new THREE.MeshStandardMaterial({color,roughness:.9});
+  }else if(kind==='eye'){
+    material=new THREE.MeshPhysicalMaterial({color,roughness:.18,clearcoat:.8,clearcoatRoughness:.12});
+  }else{
+    material=new THREE.MeshStandardMaterial({color,roughness:kind==='lip' ? .52 : .7});
+  }
+  sharedFaceMaterials.set(key,material);
+  return material;
+}
+
+/** Shared, animated high-detail face rig. Front is +Z unless front:-1 is supplied. */
+export function createExpressiveFace(parent,options={}){
+  const a=getFaceResources(),q=options.quality||'high',low=q==='low';
+  const skin=faceMaterial('skin',options.skinTone??0x9b694c);
+  const skinLight=faceMaterial('skinLight',options.skinLight??0xc28b6b);
+  const skinShade=faceMaterial('skinShade',options.skinShade??0x754b3a);
+  const hair=faceMaterial('hair',options.hairTone??0x30231c);
+  const hairHi=faceMaterial('hair',options.hairHighlight??0x5b3b2b);
+  const ivory=faceMaterial('eye',0xf3e7d2),iris=faceMaterial('iris',options.irisTone??0x684329);
+  const pupil=faceMaterial('pupil',0x1b1411),glint=faceMaterial('glint',0xffffff);
+  const lip=faceMaterial('lip',options.lipTone??0x8f4e49),mouthDark=faceMaterial('mouth',0x351b1b);
+  const group=new THREE.Group();group.name='High-detail expressive face';
+  if(options.front===-1)group.rotation.y=Math.PI;
+  if(parent)parent.add(group);
+  let featureCount=0;
+  const add=(geometry,material,x,y,z,sx=1,sy=1,sz=1,p=group)=>{
+    const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=!low;mesh.receiveShadow=!low;p.add(mesh);featureCount++;return mesh;
+  };
+  const head=add(a.geo.head,skin,0,0,0,.91,1.13,.86);
+  add(a.geo.jaw,skinLight,0,-.17,.075,.92,.58,.72);
+  for(const side of[-1,1])add(a.geo.cheek,skinLight,side*.18,-.035,.205,1.08,.76,.53);
+  if(!low)for(const side of[-1,1]){
+    add(a.geo.ear,skin,side*.278,.005,0,.48,.92,.55);
+    add(a.geo.earInner,skinShade,side*.303,.004,.034,.42,.8,.35);
+  }
+
+  const eyes=[],eyeIrises=[],eyePupils=[],eyeGlints=[],brows=[];
+  for(const side of[-1,1]){
+    const eye=new THREE.Group();eye.position.set(side*.112,.058,.245);group.add(eye);
+    add(a.geo.eyeSocket,skinShade,0,0,-.006,1,.83,.43,eye);
+    add(a.geo.eyeWhite,ivory,0,0,.012,1,.78,.48,eye);
+    const ir=add(a.geo.iris,iris,0,-.002,.039,1,.98,.48,eye);eyeIrises.push(ir);
+    const pu=add(a.geo.pupil,pupil,0,-.002,.057,1,.98,.5,eye);eyePupils.push(pu);
+    const hi=add(a.geo.glint,glint,-.011,.012,.071,1,1,.65,eye);eyeGlints.push(hi);
+    if(!low){const lid=add(a.geo.lid,skin,0,.001,.031,1,1,1,eye);lid.rotation.z=Math.PI;}
+    eyes.push(eye);
+    if(!low){
+      const brow=add(a.geo.brow,hair,side*.115,.158,.236,1,1,1,group);brow.rotation.z=-side*.16;
+      brows.push({mesh:brow,base:-side*.16});
+    }
+  }
+
+  const bridge=add(a.geo.noseBridge,skin,0,-.018,.255,.95,1,.95);bridge.rotation.x=-.06;
+  add(a.geo.noseTip,skinLight,0,-.105,.304,.9,.68,.8);
+  if(!low)for(const side of[-1,1])add(a.geo.nostril,skinShade,side*.034,-.132,.318,.9,.48,.45);
+  const mouth=add(a.geo.mouth,mouthDark,0,-.19,.254,1.0,.2,.26);
+  if(!low){
+    const upper=add(a.geo.lip,lip,0,-.177,.277,1,.72,.6);upper.rotation.z=Math.PI/2;
+    const lower=add(a.geo.lip,lip,0,-.207,.276,1,.72,.6);lower.rotation.z=Math.PI/2;
+  }
+
+  add(a.geo.hairCap,hair,0,.055,-.012,1,.98,.98);
+  const curlCount=q==='hero'?26:low?8:16;
+  const curls=new THREE.InstancedMesh(a.geo.curl,hairHi,curlCount);
+  const dummy=new THREE.Object3D();
+  for(let i=0;i<curlCount;i++){
+    const ang=(i/curlCount)*Math.PI*2;
+    const radius=.245+(i%3)*.018;
+    dummy.position.set(Math.cos(ang)*radius,.17+Math.sin(ang*2)*.07,Math.sin(ang)*.205);
+    dummy.scale.setScalar(.047+(i%4)*.006);dummy.rotation.set(Math.sin(ang)*.3,ang,Math.cos(ang)*.22);
+    dummy.updateMatrix();curls.setMatrixAt(i,dummy.matrix);
+  }
+  curls.instanceMatrix.needsUpdate=true;group.add(curls);featureCount++;
+
+  let beard=null,moustaches=[];
+  const beardStyle=options.beard||'none';
+  if(beardStyle==='full'||beardStyle==='short'){
+    beard=add(a.geo.beard,hair,0,-.275,.165,beardStyle==='short' ? .88 : 1,beardStyle==='short' ? .72 : 1,.7);
+    for(const side of[-1,1]){
+      const must=add(a.geo.moustache,hair,side*.052,-.145,.292,.9,.48,.45);moustaches.push(must);
+    }
+  }else if(beardStyle==='moustache'){
+    for(const side of[-1,1]){
+      const must=add(a.geo.moustache,hair,side*.052,-.145,.292,1.05,.5,.48);moustaches.push(must);
+    }
+  }
+  const seed=Number(options.seed||0)*.71;
+  function update(time=0,speech=0){
+    const blink=Math.pow(Math.max(0,Math.sin(time*1.37+seed+1.1)),24);
+    const open=1-.965*blink;
+    for(const eye of eyes)eye.scale.y=open;
+    for(let i=0;i<brows.length;i++){
+      const b=brows[i];b.mesh.rotation.z=b.base+Math.sin(time*.8+seed+i*.6)*.026;
+    }
+    mouth.scale.y=speech>0 ? .2+Math.abs(Math.sin(time*17+seed))*1.15 : .18+.025*Math.sin(time*1.1+seed);
+    group.rotation.z=Math.sin(time*.47+seed)*.008;
+  }
+  return{group,head,eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth,beard,moustaches,curls,update,featureCount,quality:q};
+}
+
 /**
  * A self-contained, deterministic living-city layer.
  * Uses instancing for distant architecture/vegetation and animated low-poly citizens.
