@@ -50,6 +50,7 @@ jobs:
           print(f'Checking {n} inline scripts')
           PY
           for f in /tmp/inline-*.js /tmp/inline-*.mjs; do [ -f "$f" ] && node --check "$f"; done
+          node --check www/city-world.js
       - name: Offline 3D library
         run: |
           T=node_modules/three
