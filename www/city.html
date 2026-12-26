@@ -247,19 +247,26 @@ stage([36,27],g=>{[[34,20,1,-.3],[41,25,.85,-.6],[33,31,.9,-.2],[42,34,1,-.5]].f
 /* ۴ آتشکده */
 stage([0,27],g=>{
   altar(-9,25,g);altar(9,25,g);
-  // Raised stone plinth and four load-bearing columns visibly overlap the roof beam.
-  box(7,.6,5,light,-19,.3,35,g);
-  for(const a of[-2.35,2.35])for(const b of[-1.55,1.55]){
-    cyl(.43,.48,4.15,light,-19+a,2.55,35+b,g,12);
-    cyl(.62,.62,.22,gold,-19+a,.78,35+b,g,12);
-    cyl(.58,.58,.2,trim,-19+a,4.62,35+b,g,12);
+  // آتشکدهٔ بازسازی‌شده: هر چهار ستون از روی سکوی پیوسته تا زیر تیرهای سقف امتداد دارند.
+  const tx=-19,tz=35;
+  box(8,.7,6,light,tx,.35,tz,g);
+  const px=[tx-2.65,tx+2.65], pz=[tz-1.95,tz+1.95];
+  for(const x of px)for(const z of pz){
+    box(1.05,.34,1.05,trim,x,.87,z,g);
+    box(.82,4.05,.82,light,x,3.065,z,g);
+    box(1.22,.28,1.22,gold,x,5.23,z,g);
+    box(1.12,.22,1.12,trim,x,5.48,z,g);
   }
-  box(7,.5,5,trim,-19,4.4,35,g);
-  // Open, columned fire-temple canopy with a stepped square cornice.
-  box(5.2,.28,4.4,trim,-19,4.55,35,g);
-  box(4.55,.18,3.8,gold,-19,4.79,35,g);
-  box(3.9,.22,3.2,light,-19,4.99,35,g);
-  altar(-19,35,g,.2)
+  // تیرهای پیرامونی دقیقاً روی سرستون‌ها می‌نشینند؛ هیچ قطعهٔ معلقی باقی نمی‌ماند.
+  box(6.7,.5,.72,trim,tx,5.78,tz-1.95,g);
+  box(6.7,.5,.72,trim,tx,5.78,tz+1.95,g);
+  box(.72,.5,3.9,trim,tx-2.65,5.78,tz,g);
+  box(.72,.5,3.9,trim,tx+2.65,5.78,tz,g);
+  // سقف تخت پلکانی بالای تیرها؛ فاصلهٔ کافی از شعله حفظ شده است.
+  box(7.5,.28,5.5,light,tx,6.17,tz,g);
+  box(7.1,.16,5.1,gold,tx,6.39,tz,g);
+  box(6.4,.22,4.4,trim,tx,6.58,tz,g);
+  altar(tx,tz,g,.2)
 });
 /* ۵ باغ */
 const leaves=[];
