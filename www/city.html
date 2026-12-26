@@ -310,8 +310,8 @@ function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,25
 
 const mudA=M(0xc89266),mudB=M(0xb57c55),cloth=c=>M(c,{side:THREE.DoubleSide}),skinM=M(0xc98e65),green=M(0x4f8a3d,{flatShading:true}),wheat=M(0xe0b84e);
 const pedestrianObstacles=[];
-const addPedestrianObstacle=(x,z,hx,hz)=>pedestrianObstacles.push([x-hx,x+hx,z-hz,z+hz]);
-const pedestrianBlocked=(x,z,r=.46)=>pedestrianObstacles.some(b=>x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3]);
+const addPedestrianObstacle=(x,z,hx,hz,minBuilt=0)=>pedestrianObstacles.push([x-hx,x+hx,z-hz,z+hz,minBuilt]);
+const pedestrianBlocked=(x,z,r=.46)=>pedestrianObstacles.some(b=>(info&&info.built>=b[4])&&x+r>b[0]&&x-r<b[1]&&z+r>b[2]&&z-r<b[3]);
 const grp=(x=0,y=0,z=0,p=scene)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g};
 const cyl=(a,b,h,mat,x,y,z,p,n=12)=>mk(new THREE.CylinderGeometry(a,b,h,n),mat,x,y,z,p),cone=(r,h,mat,x,y,z,p,n=10)=>mk(new THREE.ConeGeometry(r,h,n),mat,x,y,z,p),ball=(r,mat,x,y,z,p,n=12)=>mk(new THREE.SphereGeometry(r,n,Math.max(6,n-4)),mat,x,y,z,p);
 
@@ -335,7 +335,7 @@ stage([-37,28],g=>{box(14,.25,17,M(0x7a5236),-37,.12,28,g);for(let r=0;r<6;r++)f
 function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScalar(s);
   const hx=Math.abs(Math.cos(ry))*2.58*s+Math.abs(Math.sin(ry))*2.28*s;
   const hz=Math.abs(Math.sin(ry))*2.58*s+Math.abs(Math.cos(ry))*2.28*s;
-  addPedestrianObstacle(x,z,hx,hz);
+  addPedestrianObstacle(x,z,hx,hz,3);
   box(4.9,.45,4.3,mudB,0,.22,0,g);box(4.6,3,4,mudA,0,1.7,0,g);box(5.15,.28,4.55,trim,0,3.15,0,g);
   // Ancient Iranian flat roof with a stepped stone parapet; no dome silhouette.
   box(4.85,.22,4.25,trim,0,3.3,0,g);
@@ -434,7 +434,7 @@ stage([20,33],g=>{
   const coinGeo=new THREE.CylinderGeometry(.2,.2,.055,12),ringGeo=new THREE.TorusGeometry(.2,.055,6,14);
   for(let i=0;i<6;i++){
     const x=(i%3-1)*8.5,z=(Math.floor(i/3)-.5)*9.5,c=colors[i];
-    addPedestrianObstacle(x,58+z,2.75,2.45);
+    addPedestrianObstacle(x,58+z,2.75,2.45,6);
     box(4.8,.72,1.35,wood,x,.55,z+2.25,g);
     for(const side of[-1,1]){
       cyl(.075,.09,3.45,wood,x+side*2.05,1.72,z+2.25,g,8);
@@ -458,7 +458,7 @@ stage([20,33],g=>{
 const WZ=40;
 function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);
   const dx=(x2-x1)/L,dz=(z2-z1)/L;
-  addPedestrianObstacle((x1+x2)/2,(z1+z2)/2,Math.abs(dx)*L/2+Math.abs(dz)*1.0,Math.abs(dz)*L/2+Math.abs(dx)*1.0);
+  addPedestrianObstacle((x1+x2)/2,(z1+z2)/2,Math.abs(dx)*L/2+Math.abs(dz)*1.0,Math.abs(dz)*L/2+Math.abs(dx)*1.0,7);
   sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
 function tower(x,z,p){
   // A continuous Achaemenid-style square tower: no detached conical/minaret cap.
@@ -932,7 +932,7 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
     if(pedestrianBlocked(px,pz,.42)){
       h.a=oldA-step;h.v=-h.v;
       px=h.x+Math.cos(h.a)*h.rx;pz=h.z+Math.sin(h.a)*h.rz;
-      if(pedestrianBlocked(px,pz,.42)){h.a=oldA;px=h.g.position.x;pz=h.g.position.z}
+      if(pedestrianBlocked(px,pz,.42)){h.a=oldA;px=h.x+Math.cos(oldA)*h.rx;pz=h.z+Math.sin(oldA)*h.rz}
     }
     h.g.position.set(px,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,pz);
     if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.x=.12+gait*.32;h.arms[1].rotation.x=.12-gait*.32;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(Math.cos(h.a)*h.rx,-Math.sin(h.a)*h.rz);h.g.rotation.z=gait*.018;h.g.position.y+=Math.abs(gait)*.025}
@@ -1020,7 +1020,7 @@ for(let i=0;i<6;i++){
   add(x-2.75,x+2.75,z-2.45,z+2.45);
 }
 add(-54,-16,-4,28);add(39.5,76.5,24.5,61.5);
-pedestrianObstacles.forEach(b=>L.push(b));
+pedestrianObstacles.forEach(b=>{if(info&&info.built>=b[4])L.push(b.slice(0,4))});
 return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');

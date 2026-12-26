@@ -345,6 +345,10 @@ export function createLivingWorld(scene, renderer) {
   }
   trunks.instanceMatrix.needsUpdate=true; crowns.instanceMatrix.needsUpdate=true; root.add(trunks,crowns);
 
+  // Collision registry is declared before any bazaar stall is registered.
+  const crowdObstacles=[];
+  const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
+  const isCrowdBlocked=(px,pz)=>crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
   // Three open bazaar quarters spread through the city streets, not packed into the palace court.
   const shopCatalog=[
     {name:'نان سنگک',kind:'bread'},{name:'پارچه و دیبا',kind:'fabric'},{name:'زرگری',kind:'gold'},
@@ -426,9 +430,7 @@ export function createLivingWorld(scene, renderer) {
     }
   }
 
-  // Collision volumes for the fixed bazaar buildings and monumental public structures.
-  const crowdObstacles=[];
-  const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
+
   // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
   const inn=new THREE.Group(); inn.position.set(-35,0,12); root.add(inn);
   addCrowdObstacle(-35,12,18.5,15.5);
@@ -593,11 +595,10 @@ export function createLivingWorld(scene, renderer) {
         const step=dt*c.speed*(c.route===0?1:-1), oldAngle=c.angle;
         let nextAngle=oldAngle+step;
         let x=Math.cos(nextAngle)*c.routeRadius, z=Math.sin(nextAngle)*c.routeRadius;
-        const blocked=(px,pz)=>crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
-        if(blocked(x,z)){
+        if(isCrowdBlocked(x,z)){
           nextAngle=oldAngle-step*1.5;
           x=Math.cos(nextAngle)*c.routeRadius;z=Math.sin(nextAngle)*c.routeRadius;
-          if(blocked(x,z)){nextAngle=oldAngle;x=Math.cos(oldAngle)*c.routeRadius;z=Math.sin(oldAngle)*c.routeRadius;}
+          if(isCrowdBlocked(x,z)){nextAngle=oldAngle;x=Math.cos(oldAngle)*c.routeRadius;z=Math.sin(oldAngle)*c.routeRadius;}
           else c.speed=-c.speed;
         }
         c.angle=nextAngle;

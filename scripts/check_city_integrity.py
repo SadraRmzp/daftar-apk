@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Static regression checks for the ancient-city bazaar and pedestrian systems."""
+from pathlib import Path
+world = Path("www/city-world.js").read_text(encoding="utf-8")
+city = Path("www/city.html").read_text(encoding="utf-8")
+def require(condition, message):
+    if not condition: raise SystemExit("CITY CHECK FAILED: " + message)
+registry = world.find("const crowdObstacles=[]")
+first_registration = world.find("addCrowdObstacle(cx+")
+require(registry >= 0 and first_registration > registry, "crowd collision registry must precede bazaar registration")
+require(world.count("{name:'") == 18, "expected 18 named city-world shops")
+require("shopLabel(shopCatalog[district*6+i].name)" in world, "every city-world shop must display its Persian name")
+require("addShopStock(quarter,x,z,shopCatalog[district*6+i].kind)" in world, "every city-world shop must display trade-specific stock")
+require("const isCrowdBlocked=" in world and "if(isCrowdBlocked(x,z))" in world, "city citizens must avoid registered obstacles")
+require("g.position.set(0,0,58)" in city, "public market must be outside palace enclosure")
+for name in ("نان سنگک", "پارچه و دیبا", "زرگری", "سفال و کوزه", "ادویه‌فروشی", "میوه و خشکبار"):
+    require(name in city, "missing town-market sign: " + name)
+require("pedestrianBlocked(px,pz,.42)" in city, "pedestrians must test their next position")
+require("addPedestrianObstacle" in city and "pedestrianObstacles.forEach" in city, "player collision must include registered structures")
+require("x+.48>b[0]&&x-.48<b[1]" in city and "z+.48>b[2]&&z-.48<b[3]" in city,
+        "avatar collision must account for body radius on both axes")
+print("City integrity checks passed: 18 named shops, stocked displays, relocated market, pedestrian avoidance and avatar collision.")
