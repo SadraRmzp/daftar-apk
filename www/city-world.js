@@ -238,6 +238,7 @@ export function createLivingWorld(scene, renderer) {
   const moteGeo=new THREE.BufferGeometry();moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
   const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:0xffd88b,size:.16,transparent:true,opacity:.5,depthWrite:false})); root.add(motes);
 
+  const crowdCullPoint = new THREE.Vector3();
   let elapsed=0, frameSkip=0;
   function update(time, dt, night=0, cameraPosition=null) {
     elapsed=time; frameSkip++;
@@ -248,7 +249,7 @@ export function createLivingWorld(scene, renderer) {
       for(const c of citizens) {
         if(cameraPosition) {
           const cx=Math.cos(c.angle)*c.routeRadius, cz=Math.sin(c.angle)*c.routeRadius;
-          c.g.visible=cameraPosition.distanceToSquared(new THREE.Vector3(cx,1,cz))<19000;
+          crowdCullPoint.set(cx,1,cz); c.g.visible=cameraPosition.distanceToSquared(crowdCullPoint)<19000;
         }
         if(!c.g.visible) continue;
         c.angle += dt*c.speed*(c.route===0?1:-1);
