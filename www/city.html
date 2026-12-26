@@ -239,6 +239,153 @@ stage([0,18],g=>{lion(-9,18,0,g);lion(9,18,0,g);lion(-4.5,7,0,g,Y);lion(4.5,7,0,
 stage([0,-38],g=>{g.position.set(0,0,-38);for(let i=0;i<7;i++){const w=22-i*2.7;sbox(w,2.6,w*.55,0,1.3+i*2.6,0,g);box(w+.5,.4,w*.55+.5,i%2?gold:teal,0,2.6+i*2.6,0,g)}
   altar(0,0,g,18.4);for(const s of[-1,1]){altar(s*14,6,g);flag(s*9,5.4,3,g,0x6d4a9c)}});
 
+
+/* بازسازی معماری: جزئیات ایرانی، متریال برجسته و مقیاس شهری */
+function heightTexture(seed=1){
+  return tex(512,512,(g,w,h)=>{
+    g.fillStyle='#888';g.fillRect(0,0,w,h);
+    let s=seed|0;const rand=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+    for(let i=0;i<18000;i++){const v=90+rand()*90;g.fillStyle='rgb('+v+','+v+','+v+')';const r=rand()*3+0.4;g.fillRect(rand()*w,rand()*h,r,r)}
+    for(let y=0;y<h;y+=64){g.fillStyle='#aaa';g.fillRect(0,y,w,2)}
+  },2,2);
+}
+const stoneRelief=heightTexture(21),mudRelief=heightTexture(48);
+stone.bumpMap=stoneRelief;stone.bumpScale=.19;stone.roughness=.92;
+mudA.bumpMap=mudRelief;mudA.bumpScale=.12;
+mudB.bumpMap=mudRelief;mudB.bumpScale=.16;
+wood.bumpMap=heightTexture(77);wood.bumpScale=.075;
+tileTex(8,8).anisotropy=renderer.capabilities.getMaxAnisotropy();
+scene.environmentIntensity=.82;
+renderer.toneMappingExposure=1.08;
+sun.intensity=3.35;sun.shadow.mapSize.set(3072,3072);sun.shadow.radius=4;
+sun.shadow.camera.left=-92;sun.shadow.camera.right=92;sun.shadow.camera.top=92;sun.shadow.camera.bottom=-92;
+sun.shadow.needsUpdate=true;
+function detailBox(p,w,h,d,mat,x,y,z){return box(w,h,d,mat,x,y,z,p)}
+function archShape(w,h){
+  const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(-w/2,h*.64);
+  s.quadraticCurveTo(-w/2,h*.98,0,h);s.quadraticCurveTo(w/2,h*.98,w/2,h*.64);s.lineTo(w/2,0);s.closePath();return s;
+}
+function archPanel(p,x,y,z,w,h,depth,frame=gold,inner=dark){
+  const shape=archShape(w,h),mesh=mk(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.045,bevelThickness:.045}),inner,x,y,z,p);
+  const outer=mk(new THREE.TorusGeometry(w*.5,.105,9,36,Math.PI),frame,x,y+h*.64,z+depth+.04,p);outer.rotation.z=Math.PI;
+  detailBox(p,.16,h*.65,.16,frame,x-w*.5,y+h*.32,z+depth+.04);
+  detailBox(p,.16,h*.65,.16,frame,x+w*.5,y+h*.32,z+depth+.04);
+  detailBox(p,w+.28,.16,.2,frame,x,y+h*.64,z+depth+.04);
+  return mesh;
+}
+function tileBand(p,x,y,z,w,h){
+  const m=detailBox(p,w,h,.12,M(0xffffff,{map:tileTex(Math.max(1,w/3),Math.max(1,h/2)),roughness:.48,metalness:.08}),x,y,z);
+  m.castShadow=false;return m;
+}
+function addDome(p,x,y,z,r,material=teal){
+  const dome=mk(new THREE.SphereGeometry(r,40,24,0,Math.PI*2,0,Math.PI/2),material,x,y,z,p);
+  dome.scale.y=1.18;
+  cyl(r*.09,r*.12,r*.38,gold,x,y+r*1.17,z,p,12);
+  ball(r*.12,gold,x,y+r*1.38,z,p,12);
+  return dome;
+}
+function addPersianCourtyard(p,x,z,w,d,y){
+  const floor=detailBox(p,w,.16,d,M(0xffffff,{map:tileTex(w/5,d/5),roughness:.55}),x,y,z);
+  floor.receiveShadow=true;
+  for(let a=-w/2+1.1;a<w/2;a+=2.2)for(let b=-d/2+1.1;b<d/2;b+=2.2){
+    const seam=detailBox(p,1.98,.025,1.98,M(0xdbc69e,{roughness:.95}),x+a,y+.095,z+b);seam.receiveShadow=true;
+  }
+}
+function addCityArchitecture(){
+  // حیاط سنگ‌فرش و آبراه‌های باغ
+  const garden=stages[4].g;
+  addPersianCourtyard(garden,0,0,42,37,.08);
+  for(const s of [-1,1]){
+    const channel=detailBox(garden,1.05,.08,27,M(0xffffff,{color:0x42a6b0,roughness:.18,metalness:.2}),s*31,.16,-2);
+    channel.material.transparent=true;channel.material.opacity=.8;
+    for(let z=-14;z<12;z+=3.5){cyl(.22,.22,.12,gold,s*31,.23,z,garden,12)}
+  }
+  // بازار با سایه‌بان چندلایه، تیرهای چوبی و چراغ
+  const bazaar=stages[5].g;
+  for(let i=0;i<6;i++){
+    const s=i<3?-1:1,x=s*(13+(i%3)*5),z=33;
+    for(const side of [-1,1]){
+      const pole=cyl(.075,.09,3.8,wood,x+side*1.9,1.9,z+1.4,bazaar,8);pole.castShadow=true;
+      ball(.12,gold,x+side*1.9,3.85,z+1.4,bazaar,8);
+    }
+    const canopy=detailBox(bazaar,4.35,.18,3.5,M([0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c][i%4],{roughness:.72}),x,3.15,z+.25);
+    canopy.rotation.x=.12;canopy.castShadow=true;
+    detailBox(bazaar,4.15,.08,.18,gold,x,3.02,z-1.48);
+    for(let k=0;k<3;k++)detailBox(bazaar,.035,.035,3.25,light,x-1.35+k*1.35,3.25,z+.25);
+    const lamp=mk(new THREE.SphereGeometry(.19,12,8),new THREE.MeshStandardMaterial({color:0xffd88a,emissive:0xffa52b,emissiveIntensity:1.6}),x,2.7,z-1.65,bazaar);
+    const pl=new THREE.PointLight(0xffb45c,2.2,8,2);pl.position.set(x,2.7,z-1.65);bazaar.add(pl);lamps.push(lamp);
+  }
+  // برج و باروی شهر: کنگره‌های سنگی، نوار کاشی و مهتابی‌های مشعل
+  const gate=stages[6].g;
+  for(const x of [-46,-7,7,46])for(const z of [40,-50]){
+    if(Math.abs(x)===46||Math.abs(x)===7){
+      const inset=detailBox(gate,3.7,.22,5.25,teal,x,7.9,z);
+      inset.material.map=tileTex(2,1);inset.material.needsUpdate=true;
+    }
+  }
+  for(const x of [-46,46])for(const z of [40,-50]){
+    for(let side=-1;side<=1;side+=2){
+      const slit=detailBox(gate,.32,1.25,.16,dark,x+side*1.05,4.2,z+2.58);
+      slit.material.emissive=new THREE.Color(0xff9a42);slit.material.emissiveIntensity=.18;
+    }
+  }
+  // صحن مرکزی و سنگ‌فرش با رگه‌های هندسی
+  const court=stages[7].g;
+  addPersianCourtyard(court,0,-4,43,31,4.12);
+  for(let x=-20;x<=20;x+=5){
+    const stripe=detailBox(court,.12,.035,29,gold,x,4.22,-4);stripe.material.metalness=.45;
+  }
+  for(let z=-18;z<=10;z+=5){
+    const stripe=detailBox(court,42,.035,.12,gold,0,4.22,z);stripe.material.metalness=.45;
+  }
+  // تالار ستون‌دار: پایه و سرستون‌های الهام‌گرفته از تخت‌جمشید
+  const hall=stages[8].g;
+  for(const x of [11,17,-17])for(const z of [-14,-8,-2,4]){
+    if(x===-17&&z!==-2&&z!==4)continue;
+    detailBox(hall,2.1,.42,2.1,trim,x,0,z);
+    detailBox(hall,2.15,.24,2.15,gold,x,9.7,z);
+    const capital=detailBox(hall,1.55,.65,1.55,light,x,9.35,z);
+    capital.rotation.y=Math.PI/4;
+    for(let k=-1;k<=1;k++)detailBox(hall,.18,.18,1.9,gold,x+k*.55,9.78,z);
+  }
+  // کاخ: قوس‌های عمیق، کاشی‌کاری، گنبد و رواق
+  const palace=stages[9].g;
+  addDome(palace,-4,10.7,-15,3.45,M(0x176d78,{roughness:.32,metalness:.28}));
+  addPersianCourtyard(palace,-4,-7.2,23,5,0.12);
+  tileBand(palace,-4,8.35,-9.82,16.3,1.05);
+  for(const x of [-10.2,-7.1,-4,-.9,2.2]){
+    archPanel(palace,x,1.1,-9.86,2.25,5.8,.22,gold,M(0x251a2a,{roughness:.42,metalness:.12}));
+    tileBand(palace,x,6.45,-9.58,1.85,.48);
+    detailBox(palace,.22,6.4,.28,trim,x-1.28,3.2,-9.65);
+    detailBox(palace,.22,6.4,.28,trim,x+1.28,3.2,-9.65);
+    for(const yy of [2.2,4.1,5.9])detailBox(palace,1.8,.07,.08,gold,x,yy,-9.48);
+  }
+  for(const x of [-12,4])for(const z of [-18,-12]){
+    const pilaster=cyl(.28,.34,7.4,light,x,4.1,z,palace,20);
+    cyl(.52,.52,.38,gold,x,.55,z,palace,20);
+    cyl(.48,.48,.32,gold,x,7.8,z,palace,20);
+    pilaster.castShadow=true;
+  }
+  for(let i=0;i<7;i++){
+    const muq=mk(new THREE.ConeGeometry(.42,.85,4),gold,-11+i*2.35,10.65,-9.7,palace);
+    muq.rotation.y=Math.PI/4;muq.rotation.z=Math.PI;
+  }
+  // تاج و مناره‌های برج شاهنشاهی
+  const citadel=stages[11].g;
+  addDome(citadel,0,22.1,0,4.5,M(0x176c83,{roughness:.28,metalness:.3}));
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,x=Math.cos(a)*10.4,z=Math.sin(a)*10.4;
+    cyl(.22,.34,2.8,gold,x,20.2,z,citadel,12);
+    cone(.7,1.8,teal,x,22.2,z,citadel,8);
+    ball(.13,gold,x,23.2,z,citadel,10);
+  }
+  // جزئیات پشت‌بام و نور گرم پنجره‌ها
+  for(const st of [stages[2],stages[9],stages[11]]){
+    st.g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  }
+}
+addCityArchitecture();
+
 /* خزانه، نگهبان، تندیس */
 function soldier(x,z,c,p=scene,s=1){const g=grp(x,0,z,p);g.scale.setScalar(s);cone(.55,1.9,M(c),0,.95,0,g);ball(.34,skinM,0,2.15,0,g);cyl(.3,.36,.35,gold,0,2.5,0,g);cyl(.06,.06,3.8,wood,.6,1.9,0,g,6);cone(.18,.6,gold,.6,4.1,0,g,6);return g}
 
