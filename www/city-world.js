@@ -402,49 +402,93 @@ export function createLivingWorld(scene, renderer) {
   cylinder(inn,.42,.65,2.5,pale,0,3.1,0,12);
   const fountainCrown=dome(inn,0,0,1.5,.9,turquoise); fountainCrown.position.y=4.35;
 
-  // Citizens are simple rigged silhouettes with cloth, headwear, gait and purposeful routes.
+  // A tiered crowd: a small foreground cast gets detailed faces and layered garments;
+  // distant citizens keep a light shared-mesh silhouette to protect mobile frame time.
   const skin=mat(0x9b694c), hairMat=mat(0x30231c), faceDark=mat(0x211a16);
+  const goldTrim=mat(0xc69b59,.48,{metalness:.28}), beltMat=mat(0x67452d,.78);
   const clothTexture=(()=>{
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#b9aa91';ctx.fillRect(0,0,128,128);
-    for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){ctx.fillStyle=((x*13+y*19)%7)>3?'rgba(255,255,255,.12)':'rgba(25,20,16,.10)';ctx.fillRect(x,y,2,2)}
-    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1.5);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
-  })();
-  const clothColors=[0x8e3540,0x315d73,0x9a743b,0x42664d,0xddd0b0];
-  const cloths=clothColors.map(color=>mat(color,.92,{map:clothTexture}));
-  const robeGeo=(()=>{
-    const seg=20,rows=9,pos=[],uv=[],idx=[];
-    for(let j=0;j<rows;j++){const t=j/(rows-1),y=t*1.8,base=.2+.23*Math.pow(1-t,1.15);
-      for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,fold=Math.sin(a*7)*.014*(1-t*.7)+Math.sin(a*3)*.006;const rr=base+fold+Math.sin(a*9)*.018*Math.pow(1-t,5);pos.push(Math.cos(a)*rr,y,Math.sin(a)*rr);uv.push(i/seg,t)}}
-    for(let j=0;j<rows-1;j++)for(let i=0;i<seg;i++){const a=j*seg+i,b=j*seg+(i+1)%seg,c=(j+1)*seg+i,d=(j+1)*seg+(i+1)%seg;idx.push(a,c,b,b,c,d)}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
-  })();
-  const headGeo=new THREE.SphereGeometry(.34,12,10), eyeGeo=new THREE.SphereGeometry(.035,8,6);
-  const noseGeo=new THREE.ConeGeometry(.055,.15,7), hairGeo=new THREE.SphereGeometry(.35,10,8);
-  const beardGeo=new THREE.SphereGeometry(.19,9,7), sashGeo=new THREE.BoxGeometry(.13,1.25,.48);
-  const hatGeo=new THREE.CylinderGeometry(.27,.4,.18,8), armGeo=new THREE.CapsuleGeometry(.13,.62,3,6), legGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
-  const crowdCount=Math.floor(38*quality);
-  for(let i=0;i<crowdCount;i++) {
-    const g=new THREE.Group(); root.add(g);
-    const route=i%4, radius=18+(i%7)*3, angle=r()*Math.PI*2, cloth=cloths[i%cloths.length];
-    const body=make(robeGeo,cloth,g,0,.28,0);
-    const head=make(headGeo,skin,g,0,2.12,0);
-    const hair=make(hairGeo,hairMat,g,0,2.31,.07);hair.scale.set(1,.65,.9);
-    make(noseGeo,skin,g,0,2.1,-.32).rotation.x=Math.PI/2;
-    for(const side of [-1,1]){
-      make(eyeGeo,faceDark,g,side*.11,2.16,-.295);
-      const brow=make(new THREE.BoxGeometry(.085,.02,.025),hairMat,g,side*.11,2.205,-.29);
-      if(i%4===0)make(beardGeo,hairMat,g,0,1.91,-.22).scale.set(.8,.7,.65);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#b9aa91';ctx.fillRect(0,0,256,256);
+    for(let y=0;y<256;y+=4)for(let x=0;x<256;x+=4){
+      const v=((x*13+y*19)%9);
+      ctx.fillStyle=v>4?'rgba(255,255,255,.13)':'rgba(25,20,16,.11)';
+      ctx.fillRect(x,y,2,2);
     }
-    if(i%3===0)make(hatGeo,i%2?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
-    if(i%2===0){const sash=make(sashGeo,mat(0x8e3540,.85),g,.12,1.15,.02);sash.rotation.z=-.42}
-    const arms=[],legs=[];
-    for(const side of [-1,1]) {
-      const arm=make(armGeo,cloth,g,side*.52,1.32,0); arm.rotation.z=side*.25; arms.push(arm);
-      const leg=make(legGeo,wood,g,side*.2,.48,0); legs.push(leg);
+    // Fine woven crosshatch and a restrained ornamental border, shared by every robe.
+    ctx.strokeStyle='rgba(70,43,29,.12)';ctx.lineWidth=1;
+    for(let p=0;p<256;p+=8){ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,256);ctx.moveTo(0,p);ctx.lineTo(256,p);ctx.stroke()}
+    ctx.strokeStyle='rgba(226,190,126,.38)';ctx.lineWidth=2;
+    ctx.strokeRect(5,5,246,246);ctx.strokeRect(9,9,238,238);
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
+    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1.5,1.2);
+    t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+  })();
+  const clothColors=[0x8e3540,0x315d73,0x9a743b,0x42664d,0xddd0b0,0x69465f];
+  const cloths=clothColors.map(color=>mat(color,.94,{map:clothTexture}));
+  const robeGeo=(()=>{
+    const seg=24,rows=12,pos=[],uv=[],idx=[];
+    for(let j=0;j<rows;j++){const t=j/(rows-1),y=t*1.8,base=.19+.25*Math.pow(1-t,1.12);
+      for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2;
+        const pleat=Math.sin(a*8+.4)*.014*(.25+.75*(1-t))+Math.sin(a*3)*.007;
+        const hemWave=Math.sin(a*10)*.02*Math.pow(1-t,5);
+        const rr=base+pleat+hemWave;pos.push(Math.cos(a)*rr,y,Math.sin(a)*rr);uv.push(i/seg,t)}}
+    for(let j=0;j<rows-1;j++)for(let i=0;i<seg;i++){const a=j*seg+i,b=j*seg+(i+1)%seg,c=(j+1)*seg+i,d=(j+1)*seg+(i+1)%seg;idx.push(a,c,b,b,c,d)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+  })();
+  const headGeo=new THREE.SphereGeometry(.34,14,12), neckGeo=new THREE.CylinderGeometry(.13,.15,.22,10);
+  const eyeGeo=new THREE.SphereGeometry(.034,8,6), browGeo=new THREE.BoxGeometry(.09,.022,.028);
+  const noseGeo=new THREE.ConeGeometry(.055,.15,8), earGeo=new THREE.SphereGeometry(.06,8,6);
+  const hairGeo=new THREE.SphereGeometry(.35,12,10), beardGeo=new THREE.SphereGeometry(.19,10,8);
+  const hatGeo=new THREE.CylinderGeometry(.28,.4,.18,10), sashGeo=new THREE.BoxGeometry(.14,1.28,.5);
+  const beltGeo=new THREE.TorusGeometry(.31,.045,7,20), hemGeo=new THREE.TorusGeometry(.37,.018,5,24);
+  const armGeo=new THREE.CapsuleGeometry(.13,.62,3,7), legGeo=new THREE.CapsuleGeometry(.16,.62,3,7);
+  const handGeo=new THREE.SphereGeometry(.085,8,6), shoeGeo=new THREE.BoxGeometry(.25,.14,.38);
+  const simpleBodyGeo=new THREE.CapsuleGeometry(.43,.85,4,8), simpleHeadGeo=new THREE.SphereGeometry(.34,10,8);
+  const simpleHatGeo=new THREE.CylinderGeometry(.27,.4,.18,8);
+  const simpleArmGeo=new THREE.CapsuleGeometry(.13,.62,3,6), simpleLegGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
+  const crowdCount=Math.floor(38*quality), detailedCount=Math.min(14,Math.ceil(crowdCount*.38));
+  for(let i=0;i<crowdCount;i++) {
+    const g=new THREE.Group();root.add(g);
+    const route=i%4,radius=18+(i%7)*3,angle=r()*Math.PI*2,cloth=cloths[i%cloths.length];
+    const arms=[],legs=[];let head=null;
+    if(i<detailedCount){
+      make(robeGeo,cloth,g,0,0,0);
+      make(hemGeo,goldTrim,g,0,.09,0).rotation.x=Math.PI/2;
+      make(neckGeo,skin,g,0,1.94,0);
+      head=make(headGeo,skin,g,0,2.13,0);
+      const hair=make(hairGeo,hairMat,g,0,2.31,.07);hair.scale.set(1,.66,.9);
+      make(noseGeo,skin,g,0,2.1,-.32).rotation.x=Math.PI/2;
+      for(const side of [-1,1]){
+        make(eyeGeo,faceDark,g,side*.11,2.16,-.295);
+        make(browGeo,hairMat,g,side*.11,2.205,-.29);
+        const ear=make(earGeo,skin,g,side*.33,2.12,0);ear.scale.set(.7,1.05,.72);
+      }
+      if(i%3===0)make(beardGeo,hairMat,g,0,1.91,-.22).scale.set(.8,.7,.65);
+      make(beltGeo,beltMat,g,0,1.16,0).rotation.x=Math.PI/2;
+      if(i%2===0){const sash=make(sashGeo,goldTrim,g,.12,1.12,.02);sash.rotation.z=-.42}
+      if(i%4===1)make(hatGeo,i%2?goldTrim:cloths[(i+2)%cloths.length],g,0,2.47,0);
+      for(const side of [-1,1]){
+        const armPivot=new THREE.Group();armPivot.position.set(side*.52,1.48,0);g.add(armPivot);
+        make(armGeo,cloth,armPivot,0,-.31,0);
+        make(handGeo,skin,armPivot,0,-.78,-.01);
+        arms.push(armPivot);
+        const legPivot=new THREE.Group();legPivot.position.set(side*.2,.48,0);g.add(legPivot);
+        make(legGeo,wood,legPivot,0,-.28,0);
+        make(shoeGeo,beltMat,legPivot,0,-.72,-.035);
+        legs.push(legPivot);
+      }
+    } else {
+      const body=make(simpleBodyGeo,cloth,g,0,1.15,0);
+      head=make(simpleHeadGeo,skin,g,0,2.12,0);
+      make(simpleHatGeo,i%3===0?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
+      for(const side of [-1,1]){
+        const arm=make(simpleArmGeo,cloth,g,side*.52,1.32,0);arm.rotation.z=side*.25;arms.push(arm);
+        const leg=make(simpleLegGeo,wood,g,side*.2,.48,0);legs.push(leg);
+      }
     }
     const routeRadius=route===0?radius:route===1?38:route===2?58:76;
-    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,body,head,hat:null});
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,head,detailed:i<detailedCount});
   }
 
   // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.
@@ -502,9 +546,10 @@ export function createLivingWorld(scene, renderer) {
         const x=Math.cos(c.angle)*c.routeRadius, z=Math.sin(c.angle)*c.routeRadius;
         c.g.position.set(x,0,z); c.g.rotation.y=-c.angle+(c.route%2?Math.PI:0);
         const gait=Math.sin(time*5+c.phase);
-        c.arms[0].rotation.x=gait*.35; c.arms[1].rotation.x=-gait*.35;
-        c.legs[0].rotation.x=-gait*.42; c.legs[1].rotation.x=gait*.42;
-        c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
+        c.arms[0].rotation.x=gait*(c.detailed?.3:.35); c.arms[1].rotation.x=-gait*(c.detailed?.3:.35);
+        c.legs[0].rotation.x=-gait*(c.detailed?.34:.42); c.legs[1].rotation.x=gait*(c.detailed?.34:.42);
+        c.g.position.y=Math.abs(gait)*.025;
+        if(c.head)c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
       }
       for(const cloud of clouds) {
         cloud.group.position.x=cloud.baseX+Math.sin(time*.025+cloud.phase)*8;
