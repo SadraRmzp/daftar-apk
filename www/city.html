@@ -864,21 +864,65 @@ for(const [cx,cz,rotation] of bazaars){
 return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
+  // Hero character v1: layered ancient-Iranian clothing, shaped silhouette and a small reusable rig.
   const avatar=new THREE.Group(); avatar.name='Third-person player avatar';
-  const coat=mk(new THREE.CapsuleGeometry(.43,.92,4,8),M(0x315d73),0,1.05,0,avatar);
-  const head=mk(new THREE.SphereGeometry(.31,12,10),M(0x9b694c),0,2.0,0,avatar);
-  mk(new THREE.CylinderGeometry(.28,.34,.2,10),M(0xb97843),0,2.3,0,avatar);
-  mk(new THREE.BoxGeometry(.78,.12,.28),M(0x8e3540),0,1.65,-.18,avatar);
+  const rig=new THREE.Group(); avatar.add(rig);
+  const skin=M(0x9b694c,{roughness:.92}), skinLight=M(0xc58b66,{roughness:.9});
+  const tunicMat=M(0x315d73,{roughness:.96}), mantleMat=M(0x24485b,{roughness:.98});
+  const sashMat=M(0x963c37,{roughness:.9}), leatherMat=M(0x493027,{roughness:.94});
+  const bronzeMat=M(0xb97843,{metalness:.28,roughness:.62}), linenMat=M(0xd2b98c,{roughness:1});
+  // Flared tunic profile replaces the primitive capsule torso.
+  const tunicGeo=new THREE.LatheGeometry([
+    new THREE.Vector2(.29,.12),new THREE.Vector2(.34,.28),new THREE.Vector2(.31,.58),
+    new THREE.Vector2(.27,.92),new THREE.Vector2(.24,1.25),new THREE.Vector2(.25,1.42)
+  ].map(p=>new THREE.Vector2(p.x,p.y)),12);
+  const coat=mk(tunicGeo,tunicMat,0,.12,0,rig);
+  const mantle=mk(new THREE.CapsuleGeometry(.31,.48,4,8),mantleMat,0,1.18,-.045,rig);
+  mantle.scale.set(1.13,1.12,.72);
+  const belt=mk(new THREE.TorusGeometry(.29,.055,7,24),bronzeMat,0,.62,0,rig);belt.rotation.x=Math.PI/2;
+  const buckle=mk(new THREE.BoxGeometry(.13,.13,.055),bronzeMat,0,.62,.31,rig);
+  const sash=mk(new THREE.BoxGeometry(.13,.98,.045),sashMat,.13,.91,.275,rig);sash.rotation.z=-.34;
+  const neck=mk(new THREE.CylinderGeometry(.105,.12,.2,10),skin,0,1.55,0,rig);
+  const head=mk(new THREE.SphereGeometry(.285,16,12),skinLight,0,1.88,.015,rig);
+  // Hair, a woven headband and a short rear hair mass create a readable silhouette.
+  const hair=mk(new THREE.SphereGeometry(.292,14,10,0,Math.PI*2,0,Math.PI*.48),leatherMat,0,1.98,-.015,rig);
+  const headband=mk(new THREE.TorusGeometry(.285,.045,6,24),linenMat,0,1.91,.015,rig);headband.rotation.x=Math.PI/2;
+  const earGeo=new THREE.SphereGeometry(.065,8,6);
+  for(const side of [-1,1])mk(earGeo,skin,side*.28,1.87,0,rig);
+  const eyeGeo=new THREE.SphereGeometry(.027,8,6), pupilGeo=new THREE.SphereGeometry(.012,6,4);
+  for(const side of [-1,1]){mk(eyeGeo,linenMat,side*.092,1.91,.264,rig);mk(pupilGeo,leatherMat,side*.092,1.91,.286,rig)}
+  const nose=mk(new THREE.ConeGeometry(.045,.13,6),skin,0,1.85,.29,rig);nose.rotation.x=Math.PI/2;
+  const beard=mk(new THREE.SphereGeometry(.16,10,8),leatherMat,0,1.72,.12,rig);beard.scale.set(.9,.72,.72);
+  const armGeo=new THREE.CapsuleGeometry(.105,.48,4,8), forearmGeo=new THREE.CapsuleGeometry(.09,.34,4,8);
+  const arms=[],legs=[];
+  for(const side of [-1,1]){
+    const armPivot=new THREE.Group();armPivot.position.set(side*.34,1.34,0);rig.add(armPivot);
+    const sleeve=mk(armGeo,tunicMat,0,-.22,0,armPivot);sleeve.rotation.z=-side*.12;
+    mk(forearmGeo,linenMat,0,-.62,.015,armPivot);
+    mk(new THREE.SphereGeometry(.095,8,6),skinLight,0,-.84,.02,armPivot);
+    arms.push(armPivot);
+    const legPivot=new THREE.Group();legPivot.position.set(side*.14,.25,0);rig.add(legPivot);
+    mk(new THREE.CapsuleGeometry(.115,.42,4,7),leatherMat,0,-.23,0,legPivot);
+    const boot=mk(new THREE.BoxGeometry(.22,.16,.34),leatherMat,0,-.49,.09,legPivot);boot.rotation.x=-.08;
+    legs.push(legPivot);
+  }
+  // One restrained shoulder drape adds cloth layering without adding lights or post-processing.
+  const shoulder=mk(new THREE.BoxGeometry(.72,.18,.48),linenMat,0,1.48,-.04,rig);shoulder.rotation.z=.04;
   avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
   scene.add(avatar);
-  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar};
+  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar,rig,arms,legs};
   camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
   w.avatar.position.set(w.x,w.y,w.z); w.avatar.rotation.y=w.yaw+Math.PI;
-  const bob=Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.045;
+  const travel=Math.hypot(dx,dz); w.n+=travel*2.2;
+  const gait=Math.sin(w.n), bob=Math.sin(w.n*2)*.035;
+  w.legs[0].rotation.x=gait*.48;w.legs[1].rotation.x=-gait*.48;
+  w.arms[0].rotation.x=-gait*.34;w.arms[1].rotation.x=gait*.34;
+  w.rig.position.y=Math.abs(gait)*.018;
+  w.rig.rotation.z=Math.sin(w.n)*.012;
   camera.position.set(w.x+Math.sin(w.yaw)*6,w.y+4.1+bob+Math.max(-.8,Math.min(.8,w.pitch))*2,w.z+Math.cos(w.yaw)*6);
   camera.lookAt(w.x-Math.sin(w.yaw)*1.5,w.y+1.9+Math.max(-.5,Math.min(.5,w.pitch))*3,w.z-Math.cos(w.yaw)*1.5);
   const near=p=>Math.hypot(p.position.x-w.x,p.position.z-w.z)<6&&Math.abs(p.position.y-w.y)<3;
