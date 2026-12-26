@@ -487,7 +487,12 @@ function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);scene.environmentI
 /* ساختن صحنه از روی داده */
 const anim=[];let info=null,lineAt=0,started=false,intro=-1,shot=false,userMoved=false,life=0,fw=0;
 const fa=n=>n.toLocaleString('fa-IR');
-function drop(g){g.visible=true;[...g.children].forEach((o,i,a)=>{const y=o.position.y,scale=o.scale.clone();anim.push({o,y,scale,t:-i/a.length*1.4-1.4});o.position.y=y+40;o.scale.multiplyScalar(.82);o.visible=false})}
+function drop(g){
+  // Animate one construction group, not every mesh inside it.
+  const y=g.position.y,scale=g.scale.clone();
+  g.visible=true;g.position.y=y+40;g.scale.copy(scale).multiplyScalar(.82);
+  anim.push({o:g,y,scale,t:-1.4});
+}
 function scaffold(n,have){const [x,z]=stages[n].at,top=n>=8&&n<=9?Y:0,g=grp(x,top,n===7?19:z);for(const a of[-3,3])for(const b of[-2.2,2.2])cyl(.14,.14,5,wood,a,2.5,b,g,6);for(const b of[-2.2,2.2])box(6.6,.2,.2,wood,0,4.6,b,g);
   for(let i=0;i<have;i++)sbox(1.7,1.1,1.7,-1.9+(i%3)*1.9,.55+Math.floor(i/3)*1.15,0,g);const r=new THREE.Mesh(new THREE.TorusGeometry(4.6,.14,8,48),new THREE.MeshBasicMaterial({color:0xffd778}));r.rotation.x=Math.PI/2;r.position.y=.3;g.add(r)}
 const groundTint={spring:0x9aa862,summer:0xffffff,autumn:0xe0a878,winter:0xdfe6f2};
