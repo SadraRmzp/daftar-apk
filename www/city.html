@@ -774,7 +774,7 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
   for(const a of splash){for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*8;if(y<0)y=9;a.setY(i,y)}a.needsUpdate=true}
   for(const s of smoke){for(let i=0;i<s.a.count;i++){let y=s.a.getY(i)+dt*4;if(y>22){y=2;s.a.setX(i,s.x+rnd(-1,1))}else s.a.setX(i,s.a.getX(i)+dt*1.1);s.a.setY(i,y)}s.a.needsUpdate=true}
   if(fw&&life>3&&(fwT-=dt)<0){fwT=.5;fw--;firework()}
-  for(let i=booms.length;i--;){const b=booms[i],a=b.p.geometry.attributes.position;b.t+=dt;b.v.forEach((v,k)=>{v.multiplyScalar(.96);v.y-=6*dt;a.setXYZ(k,a.getX(k)+v.x*dt,a.getY(k)+v.y*dt,a.getZ(k)+v.z*dt)});a.needsUpdate=true;b.p.material.opacity=Math.max(0,1-b.t/2.4);if(b.t>2.4){scene.remove(b.p);b.p.geometry.dispose();booms.splice(i,1)}}
+  for(let i=booms.length;i--;){const b=booms[i],a=b.p.geometry.attributes.position;b.t+=dt;b.v.forEach((v,k)=>{v.multiplyScalar(.96);v.y-=6*dt;a.setXYZ(k,a.getX(k)+v.x*dt,a.getY(k)+v.y*dt,a.getZ(k)+v.z*dt)});a.needsUpdate=true;b.p.material.opacity=Math.max(0,1-b.t/2.4);if(b.t>2.4){scene.remove(b.p);b.p.geometry.dispose();b.p.material.map?.dispose();b.p.material.dispose();booms.splice(i,1)}}
   for(const c of clouds){const a=c.a;for(let i=0;i<a.count;i++){let y=a.getY(i)+c.vy*dt,x=a.getX(i)+Math.sin(t+i)*c.sway*dt;if(c.kind==='storm'){x+=dt*(14+i%9);if(x>70)x=-70}if(y<0)y=34;if(y>34)y=0;a.setXYZ(i,x,y,a.getZ(i))}a.needsUpdate=true}
   for(const f of fires){const dim=1-stormK*.6;f.f.forEach((m,i)=>{m.scale.y=(1+.25*Math.sin(t*(9+i*3)+f.s+i))*dim;m.rotation.z=.12*Math.sin(t*7+f.s+i)});f.l.intensity=(12+38*nightT)*(1+.18*Math.sin(t*13+f.s))*dim}
   for(const m of flags){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),gust=Math.sin(t*1.35+stormK*2)+.35*Math.sin(t*2.7+x*1.8);p.setZ(i,(Math.sin(x*2.4-t*(4+stormK*7))*.17+gust*.045)*x/1.3)}p.needsUpdate=true}
@@ -843,7 +843,21 @@ $('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
 const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
 const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
-  if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);return L};
+  if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);
+// Collision volumes for all 18 distributed bazaar stalls, transformed into world space.
+// The axis-aligned bounds include a small shoulder margin for the third-person avatar.
+const bazaars=[[-57,-18,-.34],[53,12,.48],[-4,-68,.08]];
+for(const [cx,cz,rotation] of bazaars){
+  const c=Math.cos(rotation),s=Math.sin(rotation);
+  for(let i=0;i<6;i++){
+    const lx=(i%3-1)*8.2,lz=(Math.floor(i/3)-.5)*9.2;
+    const wx=cx+lx*c+lz*s,wz=cz-lx*s+lz*c;
+    const hx=Math.abs(c)*3.3+Math.abs(s)*2.9+.5;
+    const hz=Math.abs(s)*3.3+Math.abs(c)*2.9+.5;
+    add(wx-hx,wx+hx,wz-hz,wz+hz);
+  }
+}
+return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
   const avatar=new THREE.Group(); avatar.name='Third-person player avatar';
