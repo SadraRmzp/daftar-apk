@@ -756,36 +756,13 @@ function dabir3d(){
     for(let k=0;k<8;k++){const flower=mk(new THREE.TorusGeometry(.045,.012,5,12),goldBright,side*.13,.35+k*.16,.345,g);flower.rotation.x=Math.PI/2}
   }
   const neck=mk(new THREE.CylinderGeometry(.13,.15,.25,16),skin,0,1.62,0,g);
-  const head=grp(0,2.18,0,g);head.name='Expressive animated face';
-  const skull=ball(.39,skinLight,0,0,0,head,28);skull.scale.set(.91,1.12,.88);
-  const eyes=[],eyeIrises=[],eyePupils=[],eyeGlints=[],brows=[];
-  // Jaw and cheek volumes keep the face soft and appealing rather than low-poly.
-  ball(.27,skin,0,-.19,.12,head,20).scale.set(1,.58,.72);
-  for(const side of[-1,1])ball(.15,skinLight,side*.23,-.04,.245,head,16).scale.set(1,.75,.55);
-  // Eyes are layered: ivory sclera, iris, pupil, catchlight, lids and expressive brows.
-  for(const side of[-1,1]){
-    const eye=ball(.105,ivory,side*.145,.075,.318,head,18);eye.scale.set(1,.72,.48);eyes.push(eye);
-    const iris=ball(.061,M(0x6a3d22),side*.145,.07,.36,head,16);iris.scale.set(1,.92,.55);eyeIrises.push(iris);
-    const pupil=ball(.034,dark,side*.145,.068,.386,head,14);eyePupils.push(pupil);
-    const glint=ball(.012,ivory,side*.165,.092,.402,head,8);eyeGlints.push(glint);
-    const brow=mk(new THREE.CapsuleGeometry(.035,.18,4,8),hair,side*.15,.22,.32,head);brow.rotation.z=-side*.18;brows.push({mesh:brow,base:-side*.18});
-    const lid=mk(new THREE.TorusGeometry(.095,.012,5,20,Math.PI),skinShade,side*.145,.075,.34,head);lid.rotation.z=Math.PI;
-    const ear=ball(.105,skin,side*.38,-.015,0,head,14);ear.scale.set(.62,1,.68);
-    ball(.045,skinShade,side*.405,-.015,.035,head,10);
-  }
-  // Sculpted nose bridge, rounded tip, nostrils and a subtle smiling mouth.
-  const bridge=mk(new THREE.CapsuleGeometry(.052,.17,5,10),skin,0,-.025,.36,head);bridge.rotation.x=-.12;
-  ball(.09,skinLight,0,-.12,.39,head,16).scale.set(1,.72,.8);
-  for(const side of[-1,1])ball(.025,skinShade,side*.052,-.155,.405,head,8);
-  const mouth=mk(new THREE.CapsuleGeometry(.025,.12,3,8),skinShade,0,-.245,.315,head);mouth.rotation.z=Math.PI/2;
-  // A full, textured beard with a tapered silhouette and layered curls.
-  const beardGeo=new THREE.LatheGeometry([new THREE.Vector2(.04,-.48),new THREE.Vector2(.16,-.4),new THREE.Vector2(.23,-.2),new THREE.Vector2(.25,-.02),new THREE.Vector2(.2,.1),new THREE.Vector2(.1,.16)],20);
-  const beard=mk(beardGeo,hair,0,-.28,.17,head);beard.scale.set(1,.95,.72);
-  for(let i=0;i<22;i++){const a=i*2.399,rr=.07+(i%5)*.033;const curl=ball(.065+(i%3)*.008,i%4===0?hairHi:hair,Math.cos(a)*rr,-.12-(i%7)*.047,.315+Math.sin(a)*rr,head,9);curl.scale.set(1,.85,.7)}
-  // Dense curls framing the forehead and back of the head, not a single smooth helmet.
-  for(let i=0;i<38;i++){const a=i/38*Math.PI*2;const x=Math.cos(a)*.32,y=.19+Math.sin(a)*.22,z=Math.sin(a)*.22;
-    const c=ball(.09+(i%3)*.012,i%5===0?hairHi:hair,x,y,z,head,10);c.scale.set(1,.92,.9)}
-  for(let i=0;i<13;i++){const x=(i-6)*.047;const c=ball(.085,hair,x,.34+Math.sin(i*.65)*.035,.13,head,10);c.scale.set(1,.72,.9)}
+  const faceRig=createExpressiveFace(g,{
+    skinTone:0xb87550,skinLight:0xd69a70,skinShade:0x75412f,
+    hairTone:0x211711,hairHighlight:0x382319,lipTone:0x8c4c45,
+    quality:'hero',beard:'full',seed:27,front:1
+  });
+  const head=faceRig.group;head.name='Expressive animated face';head.position.set(0,2.18,0);head.scale.setScalar(1.04);
+  const {eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth}=faceRig;
   // Royal embroidered collar, linen under-tunic and cuffs.
   const under=mk(new THREE.CylinderGeometry(.19,.23,.42,20),ivory,0,1.35,.03,g);
   const collarV=mk(new THREE.ConeGeometry(.22,.38,4),goldEmb,0,1.48,.24,g);collarV.rotation.z=Math.PI;
@@ -814,7 +791,7 @@ function dabir3d(){
   const jewel=ball(.07,goldBright,0,.31,.32,head,12);
   g.scale.setScalar(2);
   scene.add(g);
-  return{g,head,arm,hand,stylus,tip,hat:circlet,hop:2,tablet,left,robeMat,blueTex,eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth};
+  return{g,head,faceRig,arm,hand,stylus,tip,hat:circlet,hop:2,tablet,left,robeMat,blueTex,eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth};
 }
 const scribe=dabir3d();scribe.g.position.set(9,0,50);scribe.g.rotation.y=.35;
 let scribeSpeech=0;
@@ -982,17 +959,11 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*1.2:0;
   scribe.head.rotation.z=Math.sin(t*1.7)*.055;scribe.head.rotation.x=Math.sin(t*1.15)*.025;
-  const blink=Math.pow(Math.max(0,Math.sin(t*1.55+1.1)),22),eyeOpen=1-.96*blink;
-  for(let i=0;i<scribe.eyes.length;i++){
-    scribe.eyes[i].scale.y=.72*eyeOpen;scribe.eyeIrises[i].scale.y=.92*eyeOpen;
-    scribe.eyePupils[i].scale.y=eyeOpen;scribe.eyeGlints[i].scale.y=eyeOpen;
-    const brow=scribe.brows[i];brow.mesh.rotation.z=brow.base+Math.sin(t*.85+i*.5)*.025;
-  }
+  scribe.faceRig.update(t,scribeSpeech>0?1:0);
   const stroke=Math.sin(t*8.2);scribe.arm.rotation.x=.03+Math.sin(t*2.3)*.07+stroke*.035;
   scribe.arm.rotation.z=Math.sin(t*1.25)*.025;scribe.hand.rotation.x=stroke*.11;
   scribe.hand.rotation.z=Math.sin(t*4.3)*.025;scribe.stylus.rotation.z=-.32+stroke*.045;
   scribe.left.rotation.x=Math.sin(t*.95)*.015;
-  scribe.mouth.scale.x=1+(scribeSpeech>0?Math.abs(Math.sin(t*18))*.45:.025*Math.sin(t*1.2));
   if(scribeSpeech>0)scribeSpeech=Math.max(0,scribeSpeech-dt);
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
@@ -1123,16 +1094,13 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const buckle=mk(new THREE.BoxGeometry(.13,.13,.055),bronzeMat,0,.62,.31,rig);
   const sash=mk(new THREE.BoxGeometry(.13,.98,.045),sashMat,.13,.91,.275,rig);sash.rotation.z=-.34;
   const neck=mk(new THREE.CylinderGeometry(.105,.12,.2,10),skin,0,1.55,0,rig);
-  const head=mk(new THREE.SphereGeometry(.285,16,12),skinLight,0,1.88,.015,rig);
-  // Hair, a woven headband and a short rear hair mass create a readable silhouette.
-  const hair=mk(new THREE.SphereGeometry(.292,14,10,0,Math.PI*2,0,Math.PI*.48),leatherMat,0,1.98,-.015,rig);
-  const headband=mk(new THREE.TorusGeometry(.285,.045,6,24),linenMat,0,1.91,.015,rig);headband.rotation.x=Math.PI/2;
-  const earGeo=new THREE.SphereGeometry(.065,8,6);
-  for(const side of [-1,1])mk(earGeo,skin,side*.28,1.87,0,rig);
-  const eyeGeo=new THREE.SphereGeometry(.027,8,6), pupilGeo=new THREE.SphereGeometry(.012,6,4);
-  for(const side of [-1,1]){mk(eyeGeo,linenMat,side*.092,1.91,.264,rig);mk(pupilGeo,leatherMat,side*.092,1.91,.286,rig)}
-  const nose=mk(new THREE.ConeGeometry(.045,.13,6),skin,0,1.85,.29,rig);nose.rotation.x=Math.PI/2;
-  const beard=mk(new THREE.SphereGeometry(.16,10,8),leatherMat,0,1.72,.12,rig);beard.scale.set(.9,.72,.72);
+  const playerFace=createExpressiveFace(rig,{
+    front:1,quality:'hero',skinTone:0x9b694c,skinLight:0xc58b66,skinShade:0x75412f,
+    hairTone:0x211711,hairHighlight:0x493326,lipTone:0x874c46,
+    beard:'short',seed:41
+  });
+  playerFace.group.position.set(0,1.88,.015);playerFace.group.scale.setScalar(.92);
+  const headband=mk(new THREE.TorusGeometry(.292,.038,8,40),linenMat,0,.035,0,playerFace.group);headband.rotation.x=Math.PI/2;
   const armGeo=new THREE.CapsuleGeometry(.105,.48,4,8), forearmGeo=new THREE.CapsuleGeometry(.09,.34,4,8);
   const arms=[],legs=[];
   for(const side of [-1,1]){
@@ -1150,11 +1118,11 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const shoulder=mk(new THREE.BoxGeometry(.72,.18,.48),linenMat,0,1.48,-.04,rig);shoulder.rotation.z=.04;
   avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
   scene.add(avatar);
-  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,vx:0,vz:0,walls:solid(),n:0,avatar,rig,arms,legs};
+  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,vx:0,vz:0,walls:solid(),n:0,avatar,rig,arms,legs,face:playerFace};
   camera.fov=62;camera.near=.3;camera.updateProjectionMatrix();
   camera.position.set(walk.x,walk.y+4.1,walk.z+6);camera.lookAt(walk.x,walk.y+1.9,walk.z);
   renderer.domElement.style.touchAction='none'}
-function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;renderer.domElement.style.touchAction='';controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry&&!o.geometry.userData.sharedFace)o.geometry.dispose();if(o.material&&!o.material.userData.sharedFace)o.material.dispose()});walk=null;renderer.domElement.style.touchAction='';controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,forward=-w.my,right=w.mx,mag=Math.hypot(forward,right);
   const targetSpeed=5.5;
   const targetVx=(-Math.sin(w.yaw)*forward+Math.cos(w.yaw)*right)*targetSpeed;
@@ -1188,6 +1156,7 @@ function walkStep(dt){const w=walk,forward=-w.my,right=w.mx,mag=Math.hypot(forwa
   camera.lookAt(w.x-Math.sin(w.yaw)*1.5,w.y+1.9+Math.max(-.5,Math.min(.5,w.pitch))*3,w.z-Math.cos(w.yaw)*1.5);
   const near=p=>Math.hypot(p.position.x-w.x,p.position.z-w.z)<6&&Math.abs(p.position.y-w.y)<3;
   w.who=near(scribe.g)?'dabir':people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&near(h.g)})||null;
+  w.face.update(w.n,w.who?1:0);
   const hi=$('#hi');hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':'حرف بزن'}
 let chatAt=0;
 $('#hi').onclick=()=>{const L=info.lines;if(walk.who==='dabir')scribeSpeech=1.55;const b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
