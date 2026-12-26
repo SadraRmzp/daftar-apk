@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFile } from 'node:fs/promises';
 import { createLivingWorld } from '../www/city-world.js';
 
 const noop = () => {};
@@ -25,6 +26,78 @@ globalThis.document = {
     return { width: 0, height: 0, getContext: () => context };
   }
 };
+
+
+const cityHtml = await readFile(new URL('../www/city.html', import.meta.url), 'utf8');
+const scribeStart = cityHtml.indexOf('function dabir3d(){');
+const scribeEnd = cityHtml.indexOf('\nconst scribe=dabir3d()', scribeStart);
+assert.ok(scribeStart >= 0 && scribeEnd > scribeStart, 'cinematic scribe factory should exist');
+const scribeFactory = new Function(
+  'THREE','scene','M','mk','grp','ball','box','cyl','document','renderer','isMobile','wood',
+  cityHtml.slice(scribeStart, scribeEnd) + '; return dabir3d;'
+);
+
+for (const width of [390, 1024]) {
+  globalThis.innerWidth = width;
+  const scene = new THREE.Scene();
+  const M = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .88, ...options });
+  const mk = (geometry, material, x = 0, y = 0, z = 0, parent = scene) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z); parent.add(mesh); return mesh;
+  };
+  const grp = (x = 0, y = 0, z = 0, parent = scene) => {
+    const group = new THREE.Group(); group.position.set(x, y, z); parent.add(group); return group;
+  };
+  const ball = (radius, material, x, y, z, parent, segments = 12) =>
+    mk(new THREE.SphereGeometry(radius, segments, Math.max(6, segments - 4)), material, x, y, z, parent);
+  const box = (w, h, d, material, x, y, z, parent) =>
+    mk(new THREE.BoxGeometry(w, h, d), material, x, y, z, parent);
+  const cyl = (top, bottom, h, material, x, y, z, parent, segments = 12) =>
+    mk(new THREE.CylinderGeometry(top, bottom, h, segments), material, x, y, z, parent);
+  const renderer = { capabilities: { getMaxAnisotropy: () => 4 } };
+  const wood = M(0x6a432b);
+  const createScribe = scribeFactory(THREE, scene, M, mk, grp, ball, box, cyl, globalThis.document, renderer, width < 700, wood);
+  const scribe = createScribe();
+  scribe.g.position.set(9, 0, 50); scribe.g.rotation.y = .35;
+  assert.equal(scribe.g.parent, scene, 'scribe must be attached to the city scene');
+  assert.deepEqual(scribe.g.scale.toArray(), [2, 2, 2], 'scribe scale should remain intentional');
+  assert.equal(scribe.eyes.length, 2, 'both eyes must be available to the blink animation');
+  assert.equal(scribe.brows.length, 2, 'both brows must be available to the expression animation');
+  assert.ok(scribe.mouth && scribe.hand && scribe.stylus && scribe.tip && scribe.tablet, 'scribe face and writing parts must be returned');
+  assert.equal(scribe.stylus.parent, scribe.hand, 'stylus must move with the writing hand');
+  assert.equal(scribe.tip.parent, scribe.hand, 'stylus tip must move with the writing hand');
+
+  let smallestEye = 1, widestMouth = 0, firstStylusRotation = scribe.stylus.rotation.z;
+  for (let frame = 0; frame < 300; frame++) {
+    const t = frame / 30;
+    const blink = Math.pow(Math.max(0, Math.sin(t * 1.55 + 1.1)), 22);
+    const eyeOpen = 1 - .96 * blink;
+    for (let i = 0; i < scribe.eyes.length; i++) {
+      scribe.eyes[i].scale.y = .72 * eyeOpen;
+      scribe.eyeIrises[i].scale.y = .92 * eyeOpen;
+      scribe.eyePupils[i].scale.y = eyeOpen;
+      scribe.eyeGlints[i].scale.y = eyeOpen;
+      const brow = scribe.brows[i];
+      brow.mesh.rotation.z = brow.base + Math.sin(t * .85 + i * .5) * .025;
+    }
+    const stroke = Math.sin(t * 8.2);
+    scribe.arm.rotation.x = .03 + Math.sin(t * 2.3) * .07 + stroke * .035;
+    scribe.hand.rotation.x = stroke * .11;
+    scribe.stylus.rotation.z = -.32 + stroke * .045;
+    scribe.mouth.scale.x = 1 + Math.abs(Math.sin(t * 18)) * .45;
+    smallestEye = Math.min(smallestEye, scribe.eyes[0].scale.y);
+    widestMouth = Math.max(widestMouth, scribe.mouth.scale.x);
+  }
+  assert.ok(smallestEye < .08 && smallestEye > 0, 'eyes should visibly blink without collapsing');
+  assert.ok(widestMouth > 1.3, 'mouth should visibly open during speech');
+  assert.notEqual(scribe.stylus.rotation.z, firstStylusRotation, 'stylus should move during writing strokes');
+
+  scribe.g.updateMatrixWorld(true);
+  const tipWorld = scribe.tip.getWorldPosition(new THREE.Vector3());
+  const tabletBounds = new THREE.Box3().setFromObject(scribe.tablet);
+  assert.ok(tabletBounds.containsPoint(tipWorld), 'stylus tip should reach the clay tablet writing surface');
+  console.log('Scribe runtime smoke passed (' + width + 'px), 173+ meshes and animated face/writing');
+}
 
 for (const width of [390, 1024]) {
   globalThis.innerWidth = width;

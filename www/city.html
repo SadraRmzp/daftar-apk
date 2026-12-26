@@ -757,16 +757,17 @@ function dabir3d(){
   const neck=mk(new THREE.CylinderGeometry(.13,.15,.25,16),skin,0,1.62,0,g);
   const head=grp(0,2.18,0,g);head.name='Expressive animated face';
   const skull=ball(.39,skinLight,0,0,0,head,28);skull.scale.set(.91,1.12,.88);
+  const eyes=[],eyeIrises=[],eyePupils=[],eyeGlints=[],brows=[];
   // Jaw and cheek volumes keep the face soft and appealing rather than low-poly.
   ball(.27,skin,0,-.19,.12,head,20).scale.set(1,.58,.72);
   for(const side of[-1,1])ball(.15,skinLight,side*.23,-.04,.245,head,16).scale.set(1,.75,.55);
   // Eyes are layered: ivory sclera, iris, pupil, catchlight, lids and expressive brows.
   for(const side of[-1,1]){
-    const eye=ball(.105,ivory,side*.145,.075,.318,head,18);eye.scale.set(1,.72,.48);
-    ball(.061,M(0x6a3d22),side*.145,.07,.36,head,16).scale.set(1,.92,.55);
-    ball(.034,dark,side*.145,.068,.386,head,14);
-    ball(.012,ivory,side*.165,.092,.402,head,8);
-    const brow=mk(new THREE.CapsuleGeometry(.035,.18,4,8),hair,side*.15,.22,.32,head);brow.rotation.z=-side*.18;
+    const eye=ball(.105,ivory,side*.145,.075,.318,head,18);eye.scale.set(1,.72,.48);eyes.push(eye);
+    const iris=ball(.061,M(0x6a3d22),side*.145,.07,.36,head,16);iris.scale.set(1,.92,.55);eyeIrises.push(iris);
+    const pupil=ball(.034,dark,side*.145,.068,.386,head,14);eyePupils.push(pupil);
+    const glint=ball(.012,ivory,side*.165,.092,.402,head,8);eyeGlints.push(glint);
+    const brow=mk(new THREE.CapsuleGeometry(.035,.18,4,8),hair,side*.15,.22,.32,head);brow.rotation.z=-side*.18;brows.push({mesh:brow,base:-side*.18});
     const lid=mk(new THREE.TorusGeometry(.095,.012,5,20,Math.PI),skinShade,side*.145,.075,.34,head);lid.rotation.z=Math.PI;
     const ear=ball(.105,skin,side*.38,-.015,0,head,14);ear.scale.set(.62,1,.68);
     ball(.045,skinShade,side*.405,-.015,.035,head,10);
@@ -794,15 +795,15 @@ function dabir3d(){
   const hand=grp(.16,-1.08,.16,arm);
   for(let i=0;i<4;i++){const finger=mk(new THREE.CapsuleGeometry(.027,.14,3,6),skin,((i-1.5)*.045),-.07,.055,hand);finger.rotation.z=(i-1.5)*.12}
   const thumb=mk(new THREE.CapsuleGeometry(.035,.1,3,6),skin,.11,-.015,.08,hand);thumb.rotation.z=-.8;
-  // Reed stylus in the right hand.
-  const stylus=mk(new THREE.CylinderGeometry(.012,.025,.62,8),wood,.23,-1.0,.22,arm);stylus.rotation.z=-.32;
-  const tip=mk(new THREE.ConeGeometry(.022,.09,8),goldBright,.23,-1.34,.22,arm);tip.rotation.z=Math.PI;
-  // Left arm supports a large clay tablet; its wedge marks are raised dark impressions.
-  const left=grp(-.42,1.28,0,g);left.rotation.z=.12;
+  // Reed stylus is parented to the fingers so every writing stroke moves the whole tool.
+  const stylus=mk(new THREE.CylinderGeometry(.012,.025,.62,8),wood,.08,.08,.09,hand);stylus.rotation.z=-.32;
+  const tip=mk(new THREE.ConeGeometry(.022,.09,8),goldBright,-.017,-.275,.09,hand);tip.rotation.z=Math.PI-.32;
+  // Left arm supports a broad clay tablet directly under the stylus tip.
+  const left=grp(-.22,1.28,0,g);left.rotation.z=.12;
   mk(new THREE.CapsuleGeometry(.19,.65,6,12),robeMat,-.04,-.3,0,left).rotation.z=.22;
   mk(new THREE.CapsuleGeometry(.105,.38,5,10),skinLight,-.1,-.72,.05,left).rotation.z=.2;
-  const tablet=grp(-.2,-.91,.2,left);tablet.rotation.set(-.12,0,-.2);
-  const slab=mk(new THREE.BoxGeometry(.72,1.02,.13),M(0x987052,{roughness:1}),0,0,0,tablet);slab.rotation.z=-.08;
+  const tablet=grp(.45,-.91,.2,left);tablet.rotation.set(-.12,0,-.2);
+  const slab=mk(new THREE.BoxGeometry(.96,1.02,.13),M(0x987052,{roughness:1}),0,0,0,tablet);slab.rotation.z=-.08;
   for(let row=0;row<8;row++)for(let col=0;col<4;col++){
     const mark=mk(new THREE.ConeGeometry(.027,.12,3),M(0x63442f,{roughness:1}),-.23+col*.15,.34-row*.095,.075,tablet);mark.rotation.z=(col%2?-.65:.65);
   }
@@ -812,9 +813,10 @@ function dabir3d(){
   const jewel=ball(.07,goldBright,0,.31,.32,head,12);
   g.scale.setScalar(2);
   scene.add(g);
-  return{g,head,arm,hat:circlet,hop:2,tablet,left,robeMat,blueTex};
+  return{g,head,arm,hand,stylus,tip,hat:circlet,hop:2,tablet,left,robeMat,blueTex,eyes,eyeIrises,eyePupils,eyeGlints,brows,mouth};
 }
 const scribe=dabir3d();scribe.g.position.set(9,0,50);scribe.g.rotation.y=.35;
+let scribeSpeech=0;
 
 /* دیو و لشکرش */
 function demon3d(c=0x8e2f4a,small=false){const g=new THREE.Group(),skin=M(c,{roughness:.55,flatShading:true}),horn=M(0xead9a8),glow=new THREE.MeshBasicMaterial({color:0xffe23a});
@@ -912,7 +914,7 @@ function hud(d){$('#sub').textContent=`${d.title} · جمعیت ${fa(d.pop)} · 
   if(d.battle==='won')tags.push(['دشمن عقب رفت','ok']);$('#tags').replaceChildren(...tags.map(([t,c])=>{const s=document.createElement('span');s.textContent=t;s.className=c;return s}))}
 function talk(){const L=info.lines,n=lineAt%L.length,l=L[n];$('#line').textContent=l.t;$('#more').textContent=L.length>1?`بزن برای حرف بعدی · ${fa(n+1)} از ${fa(L.length)}`:'';
   const acts=l.act||(info.preview?[['برگشت','close']]:[['از دبیر بپرس','ask'],['راهنما','guide']]);$('#acts').replaceChildren(...acts.map(([label,cmd])=>{const b=document.createElement('button');b.textContent=label;b.onclick=e=>{e.stopPropagation();parent.postMessage({type:cmd},'*')};return b}))}
-function nextLine(){if(!info)return;lineAt++;talk();scribe.hop=0}
+function nextLine(){if(!info)return;lineAt++;talk();scribe.hop=0;scribeSpeech=1.55}
 $('#talk').onclick=nextLine;
 function apply(d){info=d;lineAt=0;
   if(started){if(d.won){addPrize(d.won,true);fw=8}syncChest();hud(d);talk();return}
@@ -978,7 +980,20 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
   if(intro>=0)life+=dt;
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
-  scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*1.2:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
+  scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*1.2:0;
+  scribe.head.rotation.z=Math.sin(t*1.7)*.055;scribe.head.rotation.x=Math.sin(t*1.15)*.025;
+  const blink=Math.pow(Math.max(0,Math.sin(t*1.55+1.1)),22),eyeOpen=1-.96*blink;
+  for(let i=0;i<scribe.eyes.length;i++){
+    scribe.eyes[i].scale.y=.72*eyeOpen;scribe.eyeIrises[i].scale.y=.92*eyeOpen;
+    scribe.eyePupils[i].scale.y=eyeOpen;scribe.eyeGlints[i].scale.y=eyeOpen;
+    const brow=scribe.brows[i];brow.mesh.rotation.z=brow.base+Math.sin(t*.85+i*.5)*.025;
+  }
+  const stroke=Math.sin(t*8.2);scribe.arm.rotation.x=.03+Math.sin(t*2.3)*.07+stroke*.035;
+  scribe.arm.rotation.z=Math.sin(t*1.25)*.025;scribe.hand.rotation.x=stroke*.11;
+  scribe.hand.rotation.z=Math.sin(t*4.3)*.025;scribe.stylus.rotation.z=-.32+stroke*.045;
+  scribe.left.rotation.x=Math.sin(t*.95)*.015;
+  scribe.mouth.scale.x=1+(scribeSpeech>0?Math.abs(Math.sin(t*18))*.45:.025*Math.sin(t*1.2));
+  if(scribeSpeech>0)scribeSpeech=Math.max(0,scribeSpeech-dt);
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
     if(boss.flee>=0){boss.flee+=dt;if(boss.flee>3){boss.g.position.x-=dt*16;boss.g.position.z+=dt*9;boss.g.position.y=Math.abs(Math.sin(t*11))*1.6;boss.g.rotation.y=-1.1;if(boss.flee>7)boss.g.visible=false}}
@@ -1162,7 +1177,7 @@ function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*
   w.who=near(scribe.g)?'dabir':people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&near(h.g)})||null;
   const hi=$('#hi');hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':'حرف بزن'}
 let chatAt=0;
-$('#hi').onclick=()=>{const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+$('#hi').onclick=()=>{const L=info.lines;if(walk.who==='dabir')scribeSpeech=1.55;const b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
 $('#walkBtn').onclick=startWalk;$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
