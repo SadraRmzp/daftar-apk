@@ -188,6 +188,27 @@ export function createLivingWorld(scene, renderer) {
     const vane=make(new THREE.ConeGeometry(.25,1.5,8),copper,g,0,7.6,0); vane.rotation.z=Math.PI;
   }
 
+  // Distant Zagros-inspired mountain silhouettes soften the horizon and frame the old city.
+  const mountainMat=mat(0x625e55), snowMat=mat(0xb9b4a4);
+  for(let i=0;i<30;i++) {
+    const a=i/30*Math.PI*2, radius=166+(i%3)*7, h=22+(i%7)*7, w=15+(i%5)*5;
+    const mountain=new THREE.Group(); mountain.position.set(Math.cos(a)*radius,0,Math.sin(a)*radius); mountain.rotation.y=-a; root.add(mountain);
+    const peak=make(new THREE.ConeGeometry(w,h,7),mountainMat,mountain,0,h*.48,0);
+    peak.rotation.y=(i%2)*.24;
+    if(i%4===0) make(new THREE.ConeGeometry(w*.22,h*.2,7),snowMat,mountain,0,h*.88,0);
+  }
+
+  // Slow high-altitude cloud banks; low-poly layered meshes keep the cost predictable.
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xe6e1d6,roughness:1,transparent:true,opacity:.58,depthWrite:false});
+  for(let i=0;i<7;i++) {
+    const cloud=new THREE.Group(); cloud.position.set(-145+i*46,48+(i%3)*7,-95+(i%4)*52); root.add(cloud);
+    for(let j=0;j<5;j++) {
+      const puff=make(new THREE.IcosahedronGeometry(4.5+(j%3)*1.2,1),cloudMat,cloud,(j-2)*4,(j%2)*1.2,Math.sin(j)*2);
+      puff.scale.y=.48;
+    }
+    clouds.push({group:cloud,baseX:cloud.position.x,phase:i*.9,speed:1.2+(i%3)*.25});
+  }
+
   // Atmospheric motes above the water and courtyards.
   const moteN=Math.floor(120*quality), motePos=new Float32Array(moteN*3);
   for(let i=0;i<moteN;i++){motePos[i*3]=(r()-.5)*150;motePos[i*3+1]=2+r()*22;motePos[i*3+2]=(r()-.5)*150}
@@ -195,13 +216,18 @@ export function createLivingWorld(scene, renderer) {
   const motes=new THREE.Points(moteGeo,new THREE.PointsMaterial({color:0xffd88b,size:.16,transparent:true,opacity:.5,depthWrite:false})); root.add(motes);
 
   let elapsed=0, frameSkip=0;
-  function update(time, dt, night=0) {
+  function update(time, dt, night=0, cameraPosition=null) {
     elapsed=time; frameSkip++;
     if(frameSkip%2===0) {
       const p=rippleGeo.attributes.position;
       for(let i=0;i<rippleN;i++) p.setY(i,.25+Math.sin(time*2.1+ripplePhase[i])*.055);
       p.needsUpdate=true;
       for(const c of citizens) {
+        if(cameraPosition) {
+          const cx=Math.cos(c.angle)*c.routeRadius, cz=Math.sin(c.angle)*c.routeRadius;
+          c.g.visible=cameraPosition.distanceToSquared(new THREE.Vector3(cx,1,cz))<19000;
+        }
+        if(!c.g.visible) continue;
         c.angle += dt*c.speed*(c.route===0?1:-1);
         const x=Math.cos(c.angle)*c.routeRadius, z=Math.sin(c.angle)*c.routeRadius;
         c.g.position.set(x,0,z); c.g.rotation.y=-c.angle+(c.route%2?Math.PI:0);
@@ -209,6 +235,11 @@ export function createLivingWorld(scene, renderer) {
         c.arms[0].rotation.x=gait*.35; c.arms[1].rotation.x=-gait*.35;
         c.legs[0].rotation.x=-gait*.42; c.legs[1].rotation.x=gait*.42;
         c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
+      }
+      for(const cloud of clouds) {
+        cloud.group.position.x=cloud.baseX+Math.sin(time*.025+cloud.phase)*8;
+        cloud.group.position.z+=dt*.16*cloud.speed;
+        if(cloud.group.position.z>155) cloud.group.position.z=-155;
       }
       for(const f of standards) {
         const a=f.flag.geometry.attributes.position;
