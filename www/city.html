@@ -400,6 +400,14 @@ function addCityArchitecture(){
     const capital=detailBox(hall,1.55,.65,1.55,light,x,9.35,z);
     capital.rotation.y=Math.PI/4;
     for(let k=-1;k<=1;k++)detailBox(hall,.18,.18,1.9,gold,x+k*.55,9.78,z);
+    // Low-poly double-headed bull capitals inspired by Persepolis; restrained mesh count.
+    detailBox(hall,1.75,.42,.78,trim,x,10.12,z);
+    for(const dir of [-1,1]){
+      const head=ball(.43,light,x,10.48,z+dir*.42,hall,10);
+      head.scale.set(1,.82,.9);
+      cone(.16,.62,gold,x-.3,10.78,z+dir*.62,hall,6).rotation.z=-.42;
+      cone(.16,.62,gold,x+.3,10.78,z+dir*.62,hall,6).rotation.z=.42;
+    }
   }
   // کاخ شاهنشاهی: قوس‌های عمیق، کاشی‌کاری، بام پلکانی و رواق
   const palace=stages[9].g;
@@ -422,6 +430,24 @@ function addCityArchitecture(){
   for(let i=0;i<7;i++){
     const muq=mk(new THREE.ConeGeometry(.42,.85,4),gold,-11+i*2.35,10.65,-9.7,palace);
     muq.rotation.y=Math.PI/4;muq.rotation.z=Math.PI;
+  }
+  // سنگ‌نگاره‌های کم‌جزئیاتِ صف‌آوران بر دیوار کاخ؛ بدون تکسچر یا بارگذاری آنلاین.
+  for(let i=0;i<5;i++){
+    const x=-10+i*3;
+    detailBox(palace,2.55,1.55,.12,M(0xb99a70,{roughness:.96}),x,4.05,-9.38);
+    detailBox(palace,2.32,.08,.08,gold,x,4.83,-9.29);
+    for(let k=0;k<3;k++){
+      const px=x-.62+k*.62;
+      detailBox(palace,.22,.62,.12,trim,px,4.12,-9.26);
+      ball(.16,light,px,4.58,-9.25,palace,8);
+      detailBox(palace,.32,.12,.18,gold,px+.16,4.25,-9.2);
+    }
+    detailBox(palace,2.32,.08,.08,gold,x,3.26,-9.29);
+  }
+  // پلکان تشریفاتی عریض در پیشگاه کاخ.
+  for(let i=0;i<6;i++){
+    const width=15.5-i*.8, depth=.62, y=.18+i*.22;
+    detailBox(palace,width,.22,depth, i%2?light:trim,-4,y,-8.7+i*.62);
   }
   // تاج پلکانی و آتشدان‌های سنگیِ برج شاهنشاهی
   const citadel=stages[11].g;
