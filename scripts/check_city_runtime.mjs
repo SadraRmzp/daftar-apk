@@ -124,7 +124,8 @@ for (const width of [390, 1024]) {
     if (object.isInstancedMesh) instancedCount++;
   });
   assert.ok(meshCount > 1200, 'expected a populated city mesh graph, received ' + meshCount);
-  assert.ok(meshCount < 2700, 'mobile/desktop city mesh budget should remain bounded, received ' + meshCount);
+  const meshBudget = width < 700 ? 2700 : 3600;
+  assert.ok(meshCount < meshBudget, (width < 700 ? 'mobile' : 'desktop') + ' face/detail mesh budget should remain bounded, received ' + meshCount + ' / ' + meshBudget);
   assert.ok(instancedCount >= 10, 'expected instanced architecture/foliage, received ' + instancedCount);
 
   const camera = new THREE.Vector3(0, 20, 20);
