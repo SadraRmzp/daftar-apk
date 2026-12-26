@@ -79,7 +79,7 @@ window.addEventListener('error', event => showCityBootError(event.error || event
 window.addEventListener('unhandledrejection', event => showCityBootError(event.reason));
 </script>
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
-<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button></div>
+<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🎮 نمای سوم‌شخص</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
 <div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button></div>
 <div class="bottom">
@@ -846,12 +846,23 @@ const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,
   if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
-  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
-function endWalk(){if(!walk)return;walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+  const avatar=new THREE.Group(); avatar.name='Third-person player avatar';
+  const coat=mk(new THREE.CapsuleGeometry(.43,.92,4,8),M(0x315d73),0,1.05,0,avatar);
+  const head=mk(new THREE.SphereGeometry(.31,12,10),M(0x9b694c),0,2.0,0,avatar);
+  mk(new THREE.CylinderGeometry(.28,.34,.2,10),M(0xb97843),0,2.3,0,avatar);
+  mk(new THREE.BoxGeometry(.78,.12,.28),M(0x8e3540),0,1.65,-.18,avatar);
+  avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
+  scene.add(avatar);
+  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar};
+  camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
+function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
-  camera.position.set(w.x,w.y+2.6+Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.09,w.z);camera.rotation.set(w.pitch,w.yaw,0,'YXZ');
+  w.avatar.position.set(w.x,w.y,w.z); w.avatar.rotation.y=w.yaw+Math.PI;
+  const bob=Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.045;
+  camera.position.set(w.x+Math.sin(w.yaw)*6,w.y+4.1+bob+Math.max(-.8,Math.min(.8,w.pitch))*2,w.z+Math.cos(w.yaw)*6);
+  camera.lookAt(w.x-Math.sin(w.yaw)*1.5,w.y+1.9+Math.max(-.5,Math.min(.5,w.pitch))*3,w.z-Math.cos(w.yaw)*1.5);
   const near=p=>Math.hypot(p.position.x-w.x,p.position.z-w.z)<6&&Math.abs(p.position.y-w.y)<3;
   w.who=near(scribe.g)?'dabir':people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&near(h.g)})||null;
   const hi=$('#hi');hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':'حرف بزن'}
