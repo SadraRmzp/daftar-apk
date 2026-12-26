@@ -88,6 +88,14 @@ window.addEventListener('unhandledrejection', event => showCityBootError(event.r
 </div>
 <link rel="stylesheet" href="fonts/vz/400.css"><link rel="stylesheet" href="fonts/vz/700.css"><link rel="stylesheet" href="fonts/lz/400.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/jsm/"}}</script>
+<script>
+/* Capture module-load and startup errors before the 3D module runs. */
+(()=>{const report=(message)=>{const el=document.getElementById('load');if(el)el.textContent='سرزمین نتوانست راه‌اندازی شود: '+String(message).slice(0,180);try{parent.postMessage({type:'boot-error',message:String(message).slice(0,500)},'*')}catch{}};
+window.addEventListener('error',e=>report(e.message||e.error||'خطای بارگذاری فایل'));
+window.addEventListener('unhandledrejection',e=>report(e.reason?.message||e.reason||'خطای Promise'));
+document.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')report('بارگذاری فایل '+(e.target.src||'جاوااسکریپت')+' ناموفق بود')},true);
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -97,7 +105,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
-import {createLivingWorld} from './city-world.js';
+
 
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -547,11 +555,16 @@ light_(0);
 // Build the optional city extension only after the core scene is visible.
 // This keeps first entry responsive and makes extension failures non-fatal.
 let livingWorld={update(){}},livingWorldStarted=false;
-function startLivingWorld(){
+async function startLivingWorld(){
   if(livingWorldStarted)return;
   livingWorldStarted=true;
-  try{livingWorld=createLivingWorld(scene,renderer);}
-  catch(error){console.warn('Optional living-city layer skipped:',error);livingWorld={update(){}}}
+  try{
+    const module=await import('./city-world.js');
+    livingWorld=module.createLivingWorld(scene,renderer);
+  }catch(error){
+    console.warn('Optional living-city layer skipped:',error);
+    livingWorld={update(){}};
+  }
 }
 const clock=new THREE.Clock();let fwT=0,slow=0,seen=0,ratio=renderer.getPixelRatio(),simTime=0;
 // گوشی ضعیف: اگر فریم‌ها کند شد، وضوح پله‌پله کم می‌شود
