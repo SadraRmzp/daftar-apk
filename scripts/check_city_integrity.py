@@ -56,6 +56,8 @@ require("g.scale.setScalar(2);" in scribe and "scene.add(g);" in scribe,
         "the cinematic scribe must be scaled and attached to the scene")
 require("createExpressiveFace" in city and "quality:'hero'" in city,
         "the scribe must use the shared hero-grade face rig")
+require("const faceRig=createExpressiveFace(g" in city and "h.faceRig?.update(t,0)" in city,
+        "story NPCs must use animated shared face rigs, not static primitive faces")
 require("const playerFace=createExpressiveFace(rig" in city and "w.face.update(w.n,w.who?1:0)" in city,
         "the third-person player must use and animate the same detailed face system")
 require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,

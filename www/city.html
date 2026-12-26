@@ -279,7 +279,7 @@ function person(x,z,c,rx,rz,y=0,p=scene,attire=false){
   mk(npcGeo.hem,npcMat(0x9a784e),0,.085,0,g).rotation.x=Math.PI/2;
   mk(npcGeo.neck,skin,0,1.39,0,g);
   const faceRig=createExpressiveFace(g,{
-    front:-1,quality:attire?'high':'low',
+    front:-1,quality:attire?'high':'medium',
     skinTone:0xc98e65,skinLight:0xd9a17c,skinShade:0x75412f,
     hairTone:0x33251d,hairHighlight:0x68432e,lipTone:0x8c4c45,
     beard:people.length%3===0?'short':people.length%4===0?'moustache':'none',
