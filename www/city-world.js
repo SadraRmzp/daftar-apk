@@ -447,7 +447,7 @@ export function createLivingWorld(scene, renderer) {
   const simpleBodyGeo=new THREE.CapsuleGeometry(.43,.85,4,8), simpleHeadGeo=new THREE.SphereGeometry(.34,10,8);
   const simpleHatGeo=new THREE.CylinderGeometry(.27,.4,.18,8);
   const simpleArmGeo=new THREE.CapsuleGeometry(.13,.62,3,6), simpleLegGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
-  const crowdCount=Math.floor(38*quality), detailedCount=Math.min(14,Math.ceil(crowdCount*.38));
+  const crowdCount=Math.floor(38*quality), detailedCount=Math.min(8,Math.ceil(crowdCount*.22));
   for(let i=0;i<crowdCount;i++) {
     const g=new THREE.Group();root.add(g);
     const route=i%4,radius=18+(i%7)*3,angle=r()*Math.PI*2,cloth=cloths[i%cloths.length];
@@ -458,7 +458,7 @@ export function createLivingWorld(scene, renderer) {
       make(neckGeo,skin,g,0,1.94,0);
       head=make(headGeo,skin,g,0,2.13,0);
       const hair=make(hairGeo,hairMat,g,0,2.31,.07);hair.scale.set(1,.66,.9);
-      make(noseGeo,skin,g,0,2.1,-.32).rotation.x=Math.PI/2;
+      make(noseGeo,skin,g,0,2.1,-.32).rotation.x=-Math.PI/2;
       for(const side of [-1,1]){
         make(eyeGeo,faceDark,g,side*.11,2.16,-.295);
         make(browGeo,hairMat,g,side*.11,2.205,-.29);
@@ -473,9 +473,9 @@ export function createLivingWorld(scene, renderer) {
         make(armGeo,cloth,armPivot,0,-.31,0);
         make(handGeo,skin,armPivot,0,-.78,-.01);
         arms.push(armPivot);
-        const legPivot=new THREE.Group();legPivot.position.set(side*.2,.48,0);g.add(legPivot);
+        const legPivot=new THREE.Group();legPivot.position.set(side*.2,.72,0);g.add(legPivot);
         make(legGeo,wood,legPivot,0,-.28,0);
-        make(shoeGeo,beltMat,legPivot,0,-.72,-.035);
+        make(shoeGeo,beltMat,legPivot,0,-.64,-.035);
         legs.push(legPivot);
       }
     } else {
