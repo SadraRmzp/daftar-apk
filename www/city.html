@@ -729,7 +729,7 @@ let livingWorld={update(){}},livingWorldStarted=false;
 async function startLivingWorld(){
   if(livingWorldStarted)return;
   livingWorldStarted=true;
-  if(isMobile){livingWorld={update(){}};return;}
+  // موبایل هم لایهٔ شهر زنده را با بودجهٔ هندسی پایین‌تر اجرا می‌کند؛ بارگذاری پس از نمایش صحنهٔ اصلی است.
   try{
     const module=await import('./city-world.js');
     livingWorld=module.createLivingWorld(scene,renderer);
