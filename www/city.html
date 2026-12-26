@@ -111,7 +111,7 @@ for(let i=0;i<64;i++){const a=i/64*Math.PI*2+rnd(-.05,.05),r=rnd(200,285),h=rnd(
 for(let i=0;i<130;i++){const a=rnd(0,7),r=rnd(48,130);const m=mk(new THREE.DodecahedronGeometry(rnd(.3,1.6),0),M(0xa8744e,{flatShading:true}),Math.cos(a)*r,.3,Math.sin(a)*r);m.rotation.set(rnd(0,3),rnd(0,3),0)}
 
 /* قطعه‌ها */
-const fires=[],flags=[],people=[],waters=[],foliage=[];
+const fires=[],flags=[],people=[],waters=[],foliage=[],lamps=[];
 const smoke=[];
 function column(x,z,h,p,cap=true){mk(new THREE.BoxGeometry(2.2,.5,2.2),light,x,.25,z,p);mk(new THREE.CylinderGeometry(.9,1.15,.8,20),trim,x,.9,z,p);
   const g=new THREE.CylinderGeometry(.55,.7,h,48,1),pos=g.attributes.position;
@@ -266,7 +266,7 @@ function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);scene.environmentI
   bloom.strength=.26+.55*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
 
 /* ساختن صحنه از روی داده */
-const anim=[],lamps=[];let info=null,lineAt=0,started=false,intro=-1,shot=false,userMoved=false,life=0,fw=0;
+const anim=[];let info=null,lineAt=0,started=false,intro=-1,shot=false,userMoved=false,life=0,fw=0;
 const fa=n=>n.toLocaleString('fa-IR');
 function drop(g){g.visible=true;[...g.children].forEach((o,i,a)=>{const y=o.position.y,scale=o.scale.clone();anim.push({o,y,scale,t:-i/a.length*1.4-1.4});o.position.y=y+40;o.scale.multiplyScalar(.82);o.visible=false})}
 function scaffold(n,have){const [x,z]=stages[n].at,top=n>=8&&n<=9?Y:0,g=grp(x,top,n===7?19:z);for(const a of[-3,3])for(const b of[-2.2,2.2])cyl(.14,.14,5,wood,a,2.5,b,g,6);for(const b of[-2.2,2.2])box(6.6,.2,.2,wood,0,4.6,b,g);
