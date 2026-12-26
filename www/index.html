@@ -373,7 +373,7 @@ function dueDate(l,i){const f=jal(l.date);let m=f.m-1+i;const y=f.y+Math.floor(m
 const annuity=(P,r,n)=>r?P*r/(1-Math.pow(1+r,-n)):P/n;
 function monthlyRate(P,A,n){if(!P||A*n<=P+n)return 0;let lo=0,hi=1;for(let i=0;i<60;i++){const mid=(lo+hi)/2;annuity(P,mid,n)>A?hi=mid:lo=mid}return lo}
 function loanInfo(l){
-  const first=Math.max(0,N(l.firstAmount))||l.amount,scheduled=i=>i===0?first:l.amount;
+  const first=Math.max(0,+l.firstAmount||0)||l.amount,scheduled=i=>i===0?first:l.amount;
   let r=0,bal0=l.principal||first+l.amount*Math.max(0,l.count-1);
   if(l.principal&&l.count>1&&first+l.amount*(l.count-1)>l.principal){
     let lo=0,hi=1;
@@ -382,7 +382,7 @@ function loanInfo(l){
   }
   let bal=bal0;
   const rows=[...Array(l.count)].map((_,i)=>{
-    const amount=scheduled(i),interest=bal*r,base=Math.min(bal,Math.max(0,amount-interest));
+    const amount=scheduled(i),interest=bal*r,base=i===l.count-1?bal:Math.min(bal,Math.max(0,amount-interest));
     bal=Math.max(0,bal-base);
     return{n:i+1,date:dueDate(l,i),amount,base,interest:l.principal?Math.max(0,amount-base):0,bal,paid:String(i+1)in l.paid};
   });
@@ -431,10 +431,10 @@ function loanHero(){
 let extra=0,every=3;
 function simulate(add,k){const j=jal(today()),now=j.y*12+j.m-1;
   const L=state.loans.map(l=>{const i=loanInfo(l);if(!i.next)return null;const d=jal(i.next.date);
-    return{bal:l.principal?i.left:i.leftPay,r:i.rate/1200,A:l.amount,n:l.count-i.paid,start:Math.max(0,d.y*12+d.m-1-now)}}).filter(Boolean).sort((a,b)=>b.r-a.r);
+    return{bal:l.principal?i.left:i.leftPay,r:i.rate/1200,A:l.amount,F:i.next.amount,n:l.count-i.paid,start:Math.max(0,d.y*12+d.m-1-now)}}).filter(Boolean).sort((a,b)=>b.r-a.r);
   let total=0,t=0;
   for(;t<1500&&L.some(x=>x.bal>1);t++){
-    for(const x of L){if(x.bal<=1||t<x.start)continue;const due=x.bal*(1+x.r),pay=x.n<=1?due:Math.min(x.A,due);x.bal=due-pay;x.n--;total+=pay}
+    for(const x of L){if(x.bal<=1||t<x.start)continue;const due=x.bal*(1+x.r),pay=x.n<=1?due:Math.min(x.F||x.A,due);x.F=0;x.bal=due-pay;x.n--;total+=pay}
     if(add&&(t+1)%k===0){let money=add;for(const x of L){const q=Math.min(money,x.bal);x.bal-=q;money-=q;total+=q}}}
   return{months:t,total,end:now+t-1}}
 const monthName=v=>MONTHS[v%12]+' '+plain(Math.floor(v/12));
@@ -883,7 +883,7 @@ function settleForm(id){const d=state.debts.find(x=>x.id===id);
       if(tx)s.tx.push({id:tx,type:d.kind==='owed'?'setin':'setout',amount:d.amount,cat:'',note:'تسویه با '+d.who,date:today(),acc:v.acc,to:'',at:Date.now()})}))return notSaved}});
 }
 function loanForm(id){const old=state.loans.find(l=>l.id===id);
-  openForm({title:old?'ویرایش وام':'وام تازه',values:old?{...old,firstAmount:old.firstAmount||old.amount}:{name:'',principal:0,amount:0,firstAmount:0,count:12,rate:0,date:today(),prepaid:0},
+  openForm({title:old?'ویرایش وام':'وام تازه',values:old?{...old,firstAmount:old.firstAmount&&old.firstAmount!==old.amount?old.firstAmount:0}:{name:'',principal:0,amount:0,firstAmount:0,count:12,rate:0,date:today(),prepaid:0},
     fields:()=>[{t:'text',k:'name',label:'اسم وام'},{t:'amount',k:'principal',label:'مبلغ وامی که گرفتی (تومان)'},{t:'num',k:'count',label:'تعداد قسط'},{t:'amount',k:'amount',label:'مبلغ قسط‌های بعدی (تومان)'},{t:'amount',k:'firstAmount',label:'مبلغ قسط اول (اگر متفاوت است؛ اختیاری)'},
       !old&&{t:'num',k:'rate',label:'اگر مبلغ قسط را نمی‌دانی: درصد سود سالانه'},{t:'date',label:'تاریخ اولین قسط'},!old&&{t:'num',k:'prepaid',label:'چند قسط را قبلاً داده‌ای؟'}].filter(Boolean),
     onSave:v=>{const n=Math.round(+v.count);if(!v.name)return'اسم وام را بنویس.';if(!(n>=1&&n<=600))return'تعداد قسط را بین ۱ تا ۶۰۰ بنویس.';
@@ -891,7 +891,7 @@ function loanForm(id){const old=state.loans.find(l=>l.id===id);
       const firstAmount=Math.round(+v.firstAmount||0)||amount;if(firstAmount<1)return'مبلغ قسط اول را بررسی کن.';if(v.principal&&firstAmount+amount*(n-1)<v.principal-n)return'جمع قسط‌ها از مبلغ وام کمتر است. عددها را بررسی کن.';
       const paid=old?{...old.paid}:Object.fromEntries([...Array(Math.min(n,Math.max(0,Math.round(+v.prepaid||0))))].map((_,i)=>[i+1,'']));
       for(const k in paid)if(+k>n)delete paid[k];
-      const lid=id||uid();if(!mutate(s=>upsert(s.loans,{id:lid,name:v.name,principal:v.principal,amount,firstAmount,count:n,date:v.date,paid})))return notSaved;
+      const lid=id||uid();if(!mutate(s=>upsert(s.loans,{id:lid,name:v.name,principal:v.principal,amount,firstAmount:firstAmount===amount?0:firstAmount,count:n,date:v.date,paid})))return notSaved;
       loanId=lid;tab='loan';render()},
     onDelete:old&&(()=>{tab='loans';drop('loans',id)})});
 }
