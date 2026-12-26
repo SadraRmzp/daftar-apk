@@ -117,6 +117,8 @@ for (const width of [390, 1024]) {
   assert.equal(world.diagnostics.blockedCrowdCount, 0, 'no pedestrian may begin inside an obstacle');
   assert.ok(world.diagnostics.crowdCount >= (width < 700 ? 18 : 60), 'crowd density should be visibly increased');
   assert.ok(world.diagnostics.detailedCrowdCount >= (width < 700 ? 5 : 12), 'foreground crowd should have enough detailed citizens');
+  assert.equal(world.diagnostics.vendorCount, 18, 'every bazaar shop should have a visible attendant');
+  assert.equal(world.diagnostics.animatedVendorCount, 18, 'all shop attendants should have working animation pivots');
 
   let meshCount = 0, instancedCount = 0;
   world.root.traverse(object => {

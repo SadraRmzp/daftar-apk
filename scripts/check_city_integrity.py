@@ -20,6 +20,12 @@ require("const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]]" in
         "all 18 shops must be placed inside the walled town in three districts")
 require("const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;" in world,
         "bazaar stalls must leave pedestrian aisles between rows")
+require("vendorSpots.push({quarter,x,z" in world and "const vendors=[]" in world,
+        "all 18 bazaar stalls must receive a shopkeeper")
+require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
+        "shopkeeper population and animation must be measured by runtime diagnostics")
+require("modular_fort_01" not in world and "modular_fort_01" not in city,
+        "unused non-Iranian modular fort assets must not return to the city")
 require("addCrowdObstacle(wx,wz,hx,hz)" in world and "addPedestrianObstacle(wx,wz,hx,hz,0)" in city,
         "crowd, townspeople and player must share full stall collision footprints")
 require("pedestrianBlocked(px+ox,pz+oz,.42)" in city,

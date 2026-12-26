@@ -371,6 +371,7 @@ export function createLivingWorld(scene, renderer) {
     {name:'شیرینی‌پزی',kind:'sweets'},{name:'عطر و روغن',kind:'perfume'},{name:'ابزار کشاورزی',kind:'tools'}
   ];
   const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
+  const vendorSpots=[];
   // Reusable, higher-detail merchandise geometry. Every stall shares geometry/materials
   // so richer inventories do not multiply GPU resources unnecessarily.
   const stockGeo={
@@ -545,6 +546,7 @@ export function createLivingWorld(scene, renderer) {
       sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
       const label=make(new THREE.PlaneGeometry(3.18,.62),shopLabel(shopCatalog[district*6+i].name),quarter,x,3.8,z+3.245);
       addShopStock(quarter,x,z,shopCatalog[district*6+i].kind);
+       vendorSpots.push({quarter,x,z,clothIndex:(district*6+i+2)%6,phase:r()*Math.PI*2,name:shopCatalog[district*6+i].name});
       if(!isMobile || i%3===0) {
         const lamp=new THREE.PointLight(0xffb45c,isMobile?.42:2.8,isMobile?8:12,2);
         lamp.position.set(x,4.1,z+1.8); quarter.add(lamp); lanterns.push(lamp);
@@ -619,6 +621,31 @@ export function createLivingWorld(scene, renderer) {
   const simpleBodyGeo=new THREE.CapsuleGeometry(.43,.85,4,8), simpleHeadGeo=new THREE.SphereGeometry(.34,10,8);
   const simpleHatGeo=new THREE.CylinderGeometry(.27,.4,.18,8);
   const simpleArmGeo=new THREE.CapsuleGeometry(.13,.62,3,6), simpleLegGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
+  // One attendant per shop: shared meshes keep the market lively without multiplying geometry.
+  const vendors=[];
+  for(const spot of vendorSpots) {
+    const g=new THREE.Group();g.name='Shopkeeper · '+spot.name;
+    g.position.set(spot.x,0,spot.z+2.28);g.rotation.y=Math.PI;spot.quarter.add(g);
+    const cloth=cloths[spot.clothIndex];
+    make(simpleBodyGeo,cloth,g,0,1.02,0);
+    make(neckGeo,skin,g,0,1.91,0);
+    const head=make(headGeo,skin,g,0,2.16,0);
+    const hair=make(hairGeo,hairMat,g,0,2.32,.035);hair.scale.set(1,.66,.9);
+    make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.49,0);
+    for(const side of[-1,1]) {
+      make(eyeGeo,faceDark,g,side*.11,2.18,-.295);
+      const brow=make(browGeo,hairMat,g,side*.11,2.23,-.29);brow.rotation.z=-side*.08;
+    }
+    const apron=make(sashGeo,goldTrim,g,.08,1.1,-.34);apron.scale.set(.7,.92,.16);apron.rotation.z=-.12;
+    const arms=[];
+    for(const side of[-1,1]) {
+      const pivot=new THREE.Group();pivot.position.set(side*.48,1.43,0);g.add(pivot);
+      make(simpleArmGeo,cloth,pivot,0,-.3,0);
+      make(handGeo,skin,pivot,0,-.72,-.015);
+      arms.push(pivot);
+    }
+    vendors.push({g,head,arms,phase:spot.phase});
+  }
   // Mobile gets a fuller but still geometry-shared crowd; citizens now walk at human pace.
   const crowdCount=Math.floor((isMobile?56:64)*quality);
   const detailedCount=Math.min(isMobile?7:14,Math.ceil(crowdCount*.28));
@@ -727,6 +754,14 @@ export function createLivingWorld(scene, renderer) {
       const p=rippleGeo.attributes.position;
       for(let i=0;i<rippleN;i++) p.setY(i,.25+Math.sin(time*2.1+ripplePhase[i])*.055);
       p.needsUpdate=true;
+      for(const vendor of vendors) {
+        const wave=Math.sin(time*1.65+vendor.phase),offer=Math.sin(time*2.15+vendor.phase*.7);
+        vendor.arms[0].rotation.x=-.14+wave*.2;
+        vendor.arms[1].rotation.x=.12+offer*.24;
+        vendor.arms[0].rotation.z=.12+offer*.08;
+        vendor.arms[1].rotation.z=-.08-wave*.07;
+        vendor.head.rotation.y=Math.sin(time*.62+vendor.phase)*.13;
+      }
       for(const c of citizens) {
         if(cameraPosition) {
           const cx=Math.cos(c.angle)*c.routeRadius, cz=Math.sin(c.angle)*c.routeRadius;
@@ -796,6 +831,8 @@ export function createLivingWorld(scene, renderer) {
   const diagnostics={
     crowdCount:citizens.length,
     detailedCrowdCount:detailedCount,
+    vendorCount:vendors.length,
+    animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
     spawnFailures:crowdSpawnFailures,
     get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},
     get movingCrowdCount(){return citizens.filter(c=>c.travelled>.05).length;},

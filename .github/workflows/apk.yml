@@ -17,9 +17,12 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - name: Download optional CC0 environment model
-        run: python scripts/fetch_polyhaven_asset.py
       - run: npm install
+      - name: Verify the city stays procedural and lean
+        run: |
+          test ! -e www/assets/polyhaven/modular_fort_01.gltf
+          test ! -e www/assets/polyhaven/modular_fort_01.bin
+          ! grep -R "modular_fort_01" -n www/city.html www/city-world.js
       - name: Offline fonts
         run: |
           mkdir -p www/fonts
