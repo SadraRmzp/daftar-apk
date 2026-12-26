@@ -167,6 +167,38 @@ nav .add{border-radius:50%;border:3px double #5c3f06}
 #lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px;overflow:auto}
 #lock form{display:flex;flex-direction:column;gap:12px;width:min(320px,100%);text-align:center}
 #lock input{text-align:center;font-size:24px;letter-spacing:.4em}
+
+/* پرداخت بصری رابط: لعاب لاجوردی، عمق لطیف و واکنش‌های لمسی */
+.app{padding-top:max(18px,env(safe-area-inset-top));gap:16px}
+.top{padding:2px 3px 4px}
+h1{letter-spacing:-.35px;text-shadow:0 2px 0 color-mix(in srgb,var(--saf) 24%,transparent)}
+.card{position:relative;overflow:hidden;box-shadow:0 5px 18px #17223f0a,0 1px 3px #17223f0c;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.card::before{content:'';position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--saf),transparent);opacity:.5;pointer-events:none}
+.hero{box-shadow:0 14px 32px #07143a2b,inset 0 1px #ffffff25}
+.hero .big{text-shadow:0 3px 18px #0005;letter-spacing:.2px}
+.hero .stats div,.hero .loans{backdrop-filter:blur(8px);box-shadow:inset 0 1px #ffffff12}
+.quick input,.quick select,textarea,input[type=text],input[type=search],input[type=password],select{transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+input:focus,select:focus,textarea:focus{border-color:var(--turq);box-shadow:0 0 0 3px color-mix(in srgb,var(--turq) 15%,transparent);outline:0}
+.primary,.ghost,.danger,.short button,.chips button,.citycard,.scroll{transition:transform .16s ease,box-shadow .18s ease,filter .18s ease}
+.primary{box-shadow:0 3px 0 color-mix(in srgb,var(--hero) 72%,#000),0 5px 12px #17223f18}
+.primary:active,.ghost:active,.danger:active,.short button:active,.chips button:active{transform:translateY(1px) scale(.985);filter:brightness(.96)}
+.short button{box-shadow:0 2px 7px #17223f0b}
+.tile{box-shadow:inset 0 1px #ffffff55,0 2px 6px #17223f0b}
+nav{backdrop-filter:blur(18px);background:color-mix(in srgb,var(--card) 90%,transparent);box-shadow:0 -8px 26px #08102a0c}
+nav button{transition:color .18s ease,transform .18s ease}
+nav button[aria-current=page]{text-shadow:0 0 14px color-mix(in srgb,var(--turq) 25%,transparent)}
+nav .add{box-shadow:0 7px 18px #8b671c55,inset 0 1px #fff8;transition:transform .18s ease,box-shadow .18s ease}
+nav .add:active{transform:translateY(2px) scale(.94);box-shadow:0 2px 7px #8b671c44}
+.sheet{box-shadow:0 -18px 50px #05091855;border:1px solid color-mix(in srgb,var(--saf) 28%,var(--line));border-bottom:0}
+.sheet::before{content:'';display:block;width:42px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 13px}
+.toast{box-shadow:0 10px 28px #0004;border:1px solid color-mix(in srgb,var(--saf) 45%,transparent);backdrop-filter:blur(12px)}
+.citycard{box-shadow:0 8px 24px #17223f12}
+.cityshot{box-shadow:inset 0 0 0 1px #ffffff2b}
+.row{transition:background .16s ease}
+@media(hover:hover){.card:hover{box-shadow:0 9px 26px #17223f12;transform:translateY(-1px)}.short button:hover,.chips button:hover{border-color:var(--saf);box-shadow:0 4px 12px #17223f12}.row:hover{background:color-mix(in srgb,var(--turq) 5%,transparent)}}
+@media(prefers-reduced-motion:no-preference){.hero .coin{filter:drop-shadow(0 3px 8px #0005)}.cityshot i{animation:softGlow 3.5s ease-in-out infinite alternate}@keyframes softGlow{to{box-shadow:0 4px 20px #ffd77888;transform:translateX(-50%) translateY(-2px)}}}
+@media(prefers-reduced-motion:reduce){.card,.primary,.ghost,.danger,.short button,.chips button,nav button{transition:none!important}}
+
 </style>
 </head>
 <body>
