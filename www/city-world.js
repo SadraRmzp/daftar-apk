@@ -344,20 +344,42 @@ export function createLivingWorld(scene, renderer) {
   }
   trunks.instanceMatrix.needsUpdate=true; crowns.instanceMatrix.needsUpdate=true; root.add(trunks,crowns);
 
-  // Market streets: shaded awnings, timber posts, shop signs and warm lanterns.
-  const market=new THREE.Group(); market.position.set(0,0,24); root.add(market);
-  for(let row=0;row<2;row++) for(let i=0;i<9;i++) {
-    const x=(i-4)*8, z=(row?1:-1)*10;
-    box(market,6.6,4.5,5.8,sandstone,x,2.25,z);
-    box(market,7,.35,6.2,pale,x,4.6,z);
-    const colors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
-    const awning=make(new THREE.BoxGeometry(6.7,.18,4.6),mat(colors[(i+row)%4],.7),market,x,5.0,z+(row?2.8:-2.8));
-    awning.rotation.x=(row?-.12:.12);
-    for(const sx of [-2.7,2.7]) cylinder(market,.12,.16,4.8,wood,x+sx,2.4,z+(row?4:-4),8);
-    arch(market,x,0,z+3.0,3.4,3.8,.22,lapis);
-    const sign=box(market,2.4,.7,.18,gold,x,3.7,z+(row?3.05:-3.05));
-    sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
-    if(!isMobile || i%2===0){const lamp=new THREE.PointLight(0xffb45c,isMobile?.55:3.5,isMobile?9:13,2);lamp.position.set(x,4.1,z);market.add(lamp);lanterns.push(lamp);}
+  // Three open bazaar quarters spread through the city streets, not packed into the palace court.
+  const shopNames=['نان سنگک','پارچه و دیبا','زرگری','سفال و کوزه','ادویه‌فروشی','میوه و خشکبار',
+    'کتاب و کتیبه','آهنگری','فرش ایرانی','چرم و کفش','عطاری','ظروف مسی',
+    'غله و حبوبات','ابریشم','نجاری','شیرینی‌پزی','عطر و روغن','ابزار کشاورزی'];
+  const bazaarCenters=[[-57,-18,-.34],[53,12,.48],[-4,-68,.08]];
+  const awningColors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
+  function shopLabel(name) {
+    const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=128;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#241a16'; ctx.fillRect(0,0,512,128);
+    ctx.strokeStyle='#e7bd70'; ctx.lineWidth=8; ctx.strokeRect(5,5,502,118);
+    ctx.direction='rtl'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font='bold 43px Vazirmatn,Tahoma,sans-serif'; ctx.fillStyle='#ffe5ad';
+    ctx.shadowColor='#000'; ctx.shadowBlur=5; ctx.fillText(name,256,66,470);
+    const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({map:texture});
+  }
+  for(let district=0;district<bazaarCenters.length;district++) {
+    const [cx,cz,rotation]=bazaarCenters[district], quarter=new THREE.Group();
+    quarter.position.set(cx,0,cz); quarter.rotation.y=rotation; root.add(quarter);
+    for(let i=0;i<6;i++) {
+      const x=(i%3-1)*8.2, z=(Math.floor(i/3)-.5)*9.2;
+      box(quarter,6.6,4.5,5.8,sandstone,x,2.25,z);
+      box(quarter,7,.35,6.2,pale,x,4.6,z);
+      const awning=make(new THREE.BoxGeometry(6.7,.18,4.6),mat(awningColors[(i+district)%4],.7),quarter,x,5.0,z+2.8);
+      awning.rotation.x=-.12;
+      for(const sx of [-2.7,2.7]) cylinder(quarter,.12,.16,4.8,wood,x+sx,2.4,z+3.8,8);
+      arch(quarter,x,0,z+3.0,3.4,3.8,.22,lapis);
+      const sign=box(quarter,3.45,.82,.22,gold,x,3.8,z+3.12);
+      sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
+      const label=make(new THREE.PlaneGeometry(3.18,.62),shopLabel(shopNames[district*6+i]),quarter,x,3.8,z+3.245);
+      if(!isMobile || i%3===0) {
+        const lamp=new THREE.PointLight(0xffb45c,isMobile?.42:2.8,isMobile?8:12,2);
+        lamp.position.set(x,4.1,z+1.8); quarter.add(lamp); lanterns.push(lamp);
+      }
+    }
   }
 
   // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
