@@ -1150,28 +1150,41 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const shoulder=mk(new THREE.BoxGeometry(.72,.18,.48),linenMat,0,1.48,-.04,rig);shoulder.rotation.z=.04;
   avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
   scene.add(avatar);
-  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar,rig,arms,legs};
-  camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
-function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
-function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
+  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,vx:0,vz:0,walls:solid(),n:0,avatar,rig,arms,legs};
+  camera.fov=62;camera.near=.3;camera.updateProjectionMatrix();
+  camera.position.set(walk.x,walk.y+4.1,walk.z+6);camera.lookAt(walk.x,walk.y+1.9,walk.z);
+  renderer.domElement.style.touchAction='none'}
+function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;renderer.domElement.style.touchAction='';controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function walkStep(dt){const w=walk,forward=-w.my,right=w.mx,mag=Math.hypot(forward,right);
+  const targetSpeed=8.5;
+  const targetVx=(-Math.sin(w.yaw)*forward+Math.cos(w.yaw)*right)*targetSpeed;
+  const targetVz=(-Math.cos(w.yaw)*forward-Math.sin(w.yaw)*right)*targetSpeed;
+  const response=1-Math.exp(-dt*(mag>.04?13:9));
+  w.vx+=(targetVx-w.vx)*response;w.vz+=(targetVz-w.vz)*response;
+  const dx=w.vx*dt,dz=w.vz*dt,oldX=w.x,oldZ=w.z;
   const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x+.48>b[0]&&x-.48<b[1]&&z+.48>b[2]&&z-.48<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
   const moveAxis=(amount,axis)=>{
+    const before=axis==='x'?w.x:w.z;
     const steps=Math.max(1,Math.ceil(Math.abs(amount)/.18)),step=amount/steps;
     for(let i=0;i<steps;i++){
       const nx=axis==='x'?w.x+step:w.x,nz=axis==='z'?w.z+step:w.z;
       if(!can(nx,nz))break;
       if(axis==='x')w.x=nx;else w.z=nz;
     }
+    return (axis==='x'?w.x:w.z)-before;
   };
-  moveAxis(dx,'x');moveAxis(dz,'z');w.y=floorY(w.x,w.z);
-  w.avatar.position.set(w.x,w.y,w.z); w.avatar.rotation.y=w.yaw+Math.PI;
-  const travel=Math.hypot(dx,dz); w.n+=travel*2.2;
-  const gait=Math.sin(w.n), bob=Math.sin(w.n*2)*.035;
+  const movedX=moveAxis(dx,'x'),movedZ=moveAxis(dz,'z');
+  if(Math.abs(movedX-dx)>.025)w.vx=0;
+  if(Math.abs(movedZ-dz)>.025)w.vz=0;
+  w.y=floorY(w.x,w.z);
+  w.avatar.position.set(w.x,w.y,w.z);w.avatar.rotation.y=w.yaw+Math.PI;
+  const travel=Math.hypot(w.x-oldX,w.z-oldZ);w.n+=travel*2.2;
+  const gait=travel>.002?Math.sin(w.n):0,bob=Math.sin(w.n*2)*.035*(travel>.002?1:0);
   w.legs[0].rotation.x=gait*.48;w.legs[1].rotation.x=-gait*.48;
   w.arms[0].rotation.x=-gait*.34;w.arms[1].rotation.x=gait*.34;
-  w.rig.position.y=Math.abs(gait)*.018;
-  w.rig.rotation.z=Math.sin(w.n)*.012;
-  camera.position.set(w.x+Math.sin(w.yaw)*6,w.y+4.1+bob+Math.max(-.8,Math.min(.8,w.pitch))*2,w.z+Math.cos(w.yaw)*6);
+  w.rig.position.y=Math.abs(gait)*.018;w.rig.rotation.z=Math.sin(w.n)*.012*(travel>.002?1:0);
+  const cameraTarget=new THREE.Vector3(w.x+Math.sin(w.yaw)*6,w.y+4.1+bob+Math.max(-.8,Math.min(.8,w.pitch))*2,w.z+Math.cos(w.yaw)*6);
+  camera.position.lerp(cameraTarget,1-Math.exp(-dt*12));
   camera.lookAt(w.x-Math.sin(w.yaw)*1.5,w.y+1.9+Math.max(-.5,Math.min(.5,w.pitch))*3,w.z-Math.cos(w.yaw)*1.5);
   const near=p=>Math.hypot(p.position.x-w.x,p.position.z-w.z)<6&&Math.abs(p.position.y-w.y)<3;
   w.who=near(scribe.g)?'dabir':people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&near(h.g)})||null;
@@ -1182,10 +1195,12 @@ $('#walkBtn').onclick=startWalk;$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
   const stop=()=>{id=null;if(walk){walk.mx=walk.my=0}nub.style.transform=''};
-  pad.addEventListener('pointerdown',e=>{id=e.pointerId;pad.setPointerCapture(id);move(e)});pad.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});pad.addEventListener('pointerup',stop);pad.addEventListener('pointercancel',stop);
+  const resetInput=()=>{stop();if(walk){walk.vx=walk.vz=0}};
+  pad.addEventListener('pointerdown',e=>{id=e.pointerId;pad.setPointerCapture(id);move(e)});pad.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});pad.addEventListener('pointerup',stop);pad.addEventListener('pointercancel',stop);pad.addEventListener('lostpointercapture',stop);
+  addEventListener('blur',resetInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()});
   const el=renderer.domElement;el.addEventListener('pointerdown',e=>{if(walk)look={id:e.pointerId,x:e.clientX,y:e.clientY}});
   el.addEventListener('pointermove',e=>{if(!walk||look?.id!==e.pointerId)return;walk.yaw+=(e.clientX-look.x)*.006;walk.pitch=Math.max(-.6,Math.min(.6,walk.pitch+(e.clientY-look.y)*.004));look.x=e.clientX;look.y=e.clientY});
-  addEventListener('pointerup',e=>{if(look?.id===e.pointerId)look=null})}
+  addEventListener('pointerup',e=>{if(look?.id===e.pointerId)look=null});addEventListener('pointercancel',e=>{if(look?.id===e.pointerId)look=null})}
 parent.postMessage({type:'ready'},'*');
 </script>
 <script>setTimeout(()=>{const l=document.getElementById('load');if(l&&!window.__cityBootError)l.textContent='راه‌اندازی سرزمین بیش از حد طول کشید. برنامه را ببند و دوباره باز کن؛ اگر تکرار شد، گزارش خطا را بفرست.'},20000)</script>

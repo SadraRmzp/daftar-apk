@@ -48,7 +48,7 @@ export function createLivingWorld(scene, renderer) {
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
   const isMobile = typeof innerWidth !== 'undefined' && innerWidth < 700;
-  const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
+  const root = new THREE.Group(); root.name = 'Living Iranian city';
   // Collision registry is declared before any bazaar stall is registered.
   const crowdObstacles=[];
   const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
@@ -390,7 +390,8 @@ export function createLivingWorld(scene, renderer) {
     handle:new THREE.CylinderGeometry(.04,.055,.78,9),
     blade:new THREE.BoxGeometry(.12,.62,.08),
     plank:new THREE.BoxGeometry(.2,.12,1.1),
-    shoe:new THREE.LatheGeometry([new THREE.Vector2(.06,0),new THREE.Vector2(.16,.03),new THREE.Vector2(.24,.12),new THREE.Vector2(.2,.2)],12)
+    shoe:new THREE.LatheGeometry([new THREE.Vector2(.06,0),new THREE.Vector2(.16,.03),new THREE.Vector2(.24,.12),new THREE.Vector2(.2,.2)],12),
+    page:new THREE.BoxGeometry(.38,.018,.3)
   };
   const makeWovenTexture=(base,accent,pattern)=>{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
@@ -414,7 +415,7 @@ export function createLivingWorld(scene, renderer) {
   const silkTexture=makeWovenTexture('#536d91','#e5c27c','stripe');
   const carpetTexture=makeWovenTexture('#873844','#d8b16b','carpet');
   const stockMat={
-    bread:mat(0xc58a45,.88),fabric:mat(0xffffff,.94,{map:fabricTexture}),gold:mat(0xdcb34e,.24,{metalness:.72}),
+    bread:mat(0xc58a45,.88),breadAccent:mat(0xd8a85f,.9),fabric:mat(0xffffff,.94,{map:fabricTexture}),gold:mat(0xdcb34e,.24,{metalness:.72}),
     pottery:mat(0x9b4931,.48),spice:mat(0xb65a28,.95),fruit:mat(0x8c3d31,.34),
     books:mat(0x67452e,.82),iron:mat(0x59636a,.38,{metalness:.62}),carpet:mat(0xffffff,.96,{map:carpetTexture}),
     leather:mat(0x68442d,.82),herbs:mat(0x4d7041,.95),copper:mat(0xb97843,.3,{metalness:.62}),
@@ -436,7 +437,7 @@ export function createLivingWorld(scene, renderer) {
     if(kind==='bread'){
       tray(x,front,3.95,.92);
       positions.forEach((px,i)=>{const loaf=put(stockGeo.loaf,m,px,1.13,front,.9,.58,1.25,i%2?.16:-.12);loaf.rotation.z=i===1?.1:-.08});
-      for(let i=0;i<3;i++)put(stockGeo.loaf,mat(0xd8a85f,.9),x-1+i*.95,1.08,front-.32,.45,.34,.55);
+      for(let i=0;i<3;i++)put(stockGeo.loaf,stockMat.breadAccent,x-1+i*.95,1.08,front-.32,.45,.34,.55);
     }else if(kind==='fabric'||kind==='silk'){
       positions.forEach((px,i)=>{
         const roll=put(stockGeo.roll,m,px,1.12,front,.9,1,1,Math.PI/2);
@@ -483,7 +484,7 @@ export function createLivingWorld(scene, renderer) {
       positions.forEach((px,i)=>{
         for(let k=0;k<3;k++){
           put(stockGeo.book,k%2?darkWood:stockMat.books,px,1.02+k*.14,front,1,1,1,(i-k)*.08);
-          put(new THREE.BoxGeometry(.38,.018,.3),pageMat,px,1.09+k*.14,front);
+          put(stockGeo.page,pageMat,px,1.09+k*.14,front);
         }
       });
       box(parent,3.9,.08,.08,trimMat,x,1.48,front+.35);
@@ -618,12 +619,29 @@ export function createLivingWorld(scene, renderer) {
   const simpleBodyGeo=new THREE.CapsuleGeometry(.43,.85,4,8), simpleHeadGeo=new THREE.SphereGeometry(.34,10,8);
   const simpleHatGeo=new THREE.CylinderGeometry(.27,.4,.18,8);
   const simpleArmGeo=new THREE.CapsuleGeometry(.13,.62,3,6), simpleLegGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
-  const crowdCount=Math.floor(38*quality), detailedCount=Math.min(8,Math.ceil(crowdCount*.22));
+  // Mobile gets a fuller but still geometry-shared crowd; citizens now walk at human pace.
+  const crowdCount=Math.floor((isMobile?56:64)*quality);
+  const detailedCount=Math.min(isMobile?7:14,Math.ceil(crowdCount*.28));
+  let crowdSpawnFailures=0;
   for(let i=0;i<crowdCount;i++) {
     const g=new THREE.Group();root.add(g);
-    const route=i%4,routeRadius=32+route*1.3+(i%2)*.25,cloth=cloths[i%cloths.length];
-    let angle=r()*Math.PI*2;
-    for(let attempt=0;attempt<96&&isCrowdBlocked(Math.cos(angle)*routeRadius,Math.sin(angle)*routeRadius);attempt++)angle+=Math.PI/48;
+    const route=i%4,baseRadius=32+route*1.3+(i%2)*.25,cloth=cloths[i%cloths.length];
+    const initialAngle=r()*Math.PI*2;
+    let angle=initialAngle,routeRadius=baseRadius,spawned=false;
+    // Search neighboring lanes as well as angles so a citizen never starts inside a stall.
+    for(const radialOffset of [0,-1.5,1.5,-3,3]) {
+      const candidateRadius=baseRadius+radialOffset;
+      for(let attempt=0;attempt<144;attempt++) {
+        const candidateAngle=initialAngle+attempt*Math.PI/72;
+        const px=Math.cos(candidateAngle)*candidateRadius,pz=Math.sin(candidateAngle)*candidateRadius;
+        if(!isCrowdBlocked(px,pz)) {
+          angle=candidateAngle;routeRadius=candidateRadius;spawned=true;break;
+        }
+      }
+      if(spawned)break;
+    }
+    if(!spawned)crowdSpawnFailures++;
+    g.visible=spawned;
     g.position.set(Math.cos(angle)*routeRadius,0,Math.sin(angle)*routeRadius);
     const arms=[],legs=[];let head=null;
     if(i<detailedCount){
@@ -661,7 +679,7 @@ export function createLivingWorld(scene, renderer) {
         const leg=make(simpleLegGeo,wood,g,side*.2,.48,0);legs.push(leg);
       }
     }
-    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,head,detailed:i<detailedCount});
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,baseRadius,speed:.055+r()*.025,direction:route===0?1:-1,route,head,detailed:i<detailedCount,travelled:0});
   }
 
   // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.
@@ -715,19 +733,39 @@ export function createLivingWorld(scene, renderer) {
           crowdCullPoint.set(cx,1,cz); c.g.visible=cameraPosition.distanceToSquared(crowdCullPoint)<19000;
         }
         if(!c.g.visible) continue;
-        const step=dt*c.speed*(c.route===0?1:-1), oldAngle=c.angle;
-        let nextAngle=oldAngle+step;
-        let x=Math.cos(nextAngle)*c.routeRadius, z=Math.sin(nextAngle)*c.routeRadius;
-        const oldX=Math.cos(oldAngle)*c.routeRadius,oldZ=Math.sin(oldAngle)*c.routeRadius;
-        if(crowdPathBlocked(oldX,oldZ,x,z)){
-          nextAngle=oldAngle-step*1.5;
-          x=Math.cos(nextAngle)*c.routeRadius;z=Math.sin(nextAngle)*c.routeRadius;
-          if(crowdPathBlocked(oldX,oldZ,x,z)){nextAngle=oldAngle;x=oldX;z=oldZ;}
-          else c.speed=-c.speed;
+        const step=dt*c.speed*c.direction, oldAngle=c.angle, oldRadius=c.routeRadius;
+        const oldX=Math.cos(oldAngle)*oldRadius,oldZ=Math.sin(oldAngle)*oldRadius;
+        let nextAngle=oldAngle+step,nextRadius=oldRadius;
+        let x=Math.cos(nextAngle)*nextRadius,z=Math.sin(nextAngle)*nextRadius;
+        if(crowdPathBlocked(oldX,oldZ,x,z)) {
+          // A short radial detour lets pedestrians pass market fronts instead of oscillating at them.
+          const angleFactors=[1,-1.5,2,-2.5,3.5,-4.5,6,-7,9,-10];
+          const radiusOffsets=[0,-1.4,1.4,-2.8,2.8];
+          let found=false;
+          for(const radialOffset of radiusOffsets) {
+            const candidateRadius=Math.max(28,Math.min(42,oldRadius+radialOffset));
+            for(const factor of angleFactors) {
+              const candidateAngle=oldAngle+step*factor;
+              const candidateX=Math.cos(candidateAngle)*candidateRadius;
+              const candidateZ=Math.sin(candidateAngle)*candidateRadius;
+              if(!crowdPathBlocked(oldX,oldZ,candidateX,candidateZ)) {
+                nextAngle=candidateAngle;nextRadius=candidateRadius;
+                x=candidateX;z=candidateZ;found=true;
+                if(factor<0)c.direction*=-1;
+                break;
+              }
+            }
+            if(found)break;
+          }
+          if(!found){nextAngle=oldAngle;nextRadius=oldRadius;x=oldX;z=oldZ;}
+        } else {
+          nextRadius+=(c.baseRadius-nextRadius)*Math.min(1,dt*1.15);
+          x=Math.cos(nextAngle)*nextRadius;z=Math.sin(nextAngle)*nextRadius;
         }
-        c.angle=nextAngle;
+        c.angle=nextAngle;c.routeRadius=nextRadius;
+        const moved=Math.hypot(x-oldX,z-oldZ);c.travelled+=moved;
         c.g.position.set(x,0,z); c.g.rotation.y=-c.angle+(c.route%2?Math.PI:0);
-        const gait=Math.sin(time*5+c.phase);
+        const gait=Math.sin(time*4.1+c.phase);
         c.arms[0].rotation.x=gait*(c.detailed?.3:.35); c.arms[1].rotation.x=-gait*(c.detailed?.3:.35);
         c.legs[0].rotation.x=-gait*(c.detailed?.34:.42); c.legs[1].rotation.x=gait*(c.detailed?.34:.42);
         c.g.position.y=Math.abs(gait)*.025;
@@ -755,5 +793,16 @@ export function createLivingWorld(scene, renderer) {
     }
     waterMat.opacity=.82+Math.sin(time*1.3)*.035;
   }
-  return { update, root, quality };
+  const diagnostics={
+    crowdCount:citizens.length,
+    detailedCrowdCount:detailedCount,
+    spawnFailures:crowdSpawnFailures,
+    get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},
+    get movingCrowdCount(){return citizens.filter(c=>c.travelled>.05).length;},
+    get meanCrowdTravel(){return citizens.length?citizens.reduce((sum,c)=>sum+c.travelled,0)/citizens.length:0;},
+    obstacleCount:crowdObstacles.length
+  };
+  // Attach only after every district has been built successfully; failures cannot leave a half-city.
+  scene.add(root);
+  return { update, root, quality, diagnostics };
 }

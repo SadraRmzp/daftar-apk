@@ -112,6 +112,11 @@ for (const width of [390, 1024]) {
   assert.ok(world.root.getObjectByName('Achaemenid Apadana palace'), 'Apadana should be present');
   assert.ok(world.root.getObjectByName('Great Sasanian iwan'), 'Sasanian iwan should be present');
   assert.ok(typeof world.update === 'function', 'city animation update function should be returned');
+  assert.ok(world.diagnostics, 'city diagnostics should be returned');
+  assert.equal(world.diagnostics.spawnFailures, 0, 'every pedestrian must spawn outside collision footprints');
+  assert.equal(world.diagnostics.blockedCrowdCount, 0, 'no pedestrian may begin inside an obstacle');
+  assert.ok(world.diagnostics.crowdCount >= (width < 700 ? 18 : 60), 'crowd density should be visibly increased');
+  assert.ok(world.diagnostics.detailedCrowdCount >= (width < 700 ? 5 : 12), 'foreground crowd should have enough detailed citizens');
 
   let meshCount = 0, instancedCount = 0;
   world.root.traverse(object => {
@@ -131,5 +136,12 @@ for (const width of [390, 1024]) {
     if (![object.position.x, object.position.y, object.position.z].every(Number.isFinite)) invalid = object.name || object.type;
   });
   assert.equal(invalid, null, 'non-finite transform detected: ' + invalid);
-  console.log('City runtime smoke passed (' + width + 'px): ' + meshCount + ' meshes, ' + instancedCount + ' instanced meshes, ' + (Date.now()-started) + 'ms');
+  assert.ok(world.diagnostics.movingCrowdCount >= Math.ceil(world.diagnostics.crowdCount * .55),
+    'most pedestrians should continue moving after the market detours');
+  assert.ok(world.diagnostics.meanCrowdTravel > .05 && world.diagnostics.meanCrowdTravel < 10,
+    'pedestrian motion should be continuous and remain human-scale');
+  assert.equal(world.root.parent, scene, 'the completed city root must be attached atomically');
+  console.log('City runtime smoke passed (' + width + 'px): ' + meshCount + ' meshes, ' + instancedCount + ' instanced meshes, ' +
+    world.diagnostics.crowdCount + ' citizens, ' + world.diagnostics.movingCrowdCount + ' moving, mean ' +
+    world.diagnostics.meanCrowdTravel.toFixed(2) + 'm; ' + (Date.now()-started) + 'ms');
 }

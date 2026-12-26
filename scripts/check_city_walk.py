@@ -12,6 +12,15 @@ def require(condition, message):
 
 require("function walkStep(dt)" in city, "third-person movement function must exist")
 require("Math.ceil(Math.abs(amount)/.18)" in city, "movement must use collision-safe substeps")
+require("const targetSpeed=8.5" in city, "third-person walking should use a realistic paced speed")
+require("w.vx+=(targetVx-w.vx)*response" in city and "w.vz+=(targetVz-w.vz)*response" in city,
+        "third-person movement should accelerate and decelerate smoothly")
+require("camera.position.lerp(cameraTarget,1-Math.exp(-dt*12))" in city,
+        "third-person camera should use damped follow rather than snapping")
+require("lostpointercapture" in city and "pointercancel" in city,
+        "movement and camera inputs must recover from cancelled/lost touch events")
+require("if(document.hidden)resetInput()" in city,
+        "backgrounding the app must release virtual joystick input")
 require("Math.abs(x)<80&&z>-75&&z<90" in city, "walk bounds must remain explicit")
 require("function floorY(x,z)" in city, "raised palace floor and ramp must be represented")
 require("add(-54,-16,-4,28)" not in city and "add(39.5,76.5,24.5,61.5)" not in city,
