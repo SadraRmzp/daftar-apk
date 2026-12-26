@@ -9,7 +9,7 @@ function pumpCinematicTextures(){
     const task=cinematicTextureQueue.shift();cinematicTextureActive++;
     cinematicTextureLoader.load(task.url,loaded=>{
       const source=loaded.image;
-      const limit=task.mobile?512:768;
+      const limit=task.mobile?768:1024;
       if(source&&source.width>limit){
         const canvas=document.createElement('canvas');canvas.width=canvas.height=limit;
         const context=canvas.getContext('2d',{alpha:false});

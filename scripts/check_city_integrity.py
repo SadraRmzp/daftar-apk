@@ -62,7 +62,7 @@ require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,
         "the scribe must remain at the intended city location")
 require("talk();scribeSpeech=1.55" in city,
         "the scribe should animate speech when a new story line is presented")
-require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
+require("walk={x:-20,z:-24" in city, "third-person mode must start in the clear market approach, never inside a stall")
 require("Math.ceil(Math.abs(amount)/.18)" in city and "const movedX=moveAxis(dx,'x'),movedZ=moveAxis(dz,'z')" in city,
         "avatar movement must use small swept collision steps to prevent tunnelling")
 require("if(Math.abs(movedX-dx)>.025)w.vx=0" in city and "if(Math.abs(movedZ-dz)>.025)w.vz=0" in city,
