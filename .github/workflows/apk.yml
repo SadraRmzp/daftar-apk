@@ -17,6 +17,8 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - name: Download optional CC0 environment model
+        run: python scripts/fetch_polyhaven_asset.py
       - run: npm install
       - name: Offline fonts
         run: |
