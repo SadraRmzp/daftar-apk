@@ -5,9 +5,9 @@ world = Path("www/city-world.js").read_text(encoding="utf-8")
 city = Path("www/city.html").read_text(encoding="utf-8")
 def require(condition, message):
     if not condition: raise SystemExit("CITY CHECK FAILED: " + message)
-registry = world.find("const crowdObstacles=[]")
-first_registration = world.find("addCrowdObstacle(wx,wz")
-require(registry >= 0 and first_registration > registry, "crowd collision registry must precede bazaar registration")
+registry = world.find("const addCrowdObstacle=")
+first_use = world.find("addCrowdObstacle(")
+require(registry >= 0 and first_use > registry, "crowd collision registry must precede its first use")
 require(world.count("{name:'") == 18, "expected 18 named city-world shops")
 require("shopLabel(shopCatalog[district*6+i].name)" in world, "every city-world shop must display its Persian name")
 require("addShopStock(quarter,x,z,shopCatalog[district*6+i].kind)" in world, "every city-world shop must display trade-specific stock")
@@ -29,6 +29,13 @@ require("const townBazaars=" in city and "addPedestrianObstacle(wx,wz,hx,hz,0)" 
 require("addPedestrianObstacle" in city and "pedestrianObstacles.forEach" in city, "player collision must include registered structures")
 require("x+.48>b[0]&&x-.48<b[1]" in city and "z+.48>b[2]&&z-.48<b[3]" in city,
         "avatar collision must account for body radius on both axes")
+require("add(-54,-16,-4,28)" not in city and "add(39.5,76.5,24.5,61.5)" not in city,
+        "legacy neighborhood-wide collision rectangles must not return")
+scribe = city.split("function dabir3d(){", 1)[1].split("const scribe=", 1)[0]
+require("g.scale.setScalar(2);" in scribe and "scene.add(g);" in scribe,
+        "the cinematic scribe must be scaled and attached to the scene")
+require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,
+        "the scribe must remain at the intended city location")
 require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
 require("Math.ceil(Math.abs(amount)/.18)" in city and "moveAxis(dx,'x');moveAxis(dz,'z')" in city,
         "avatar movement must use small swept collision steps to prevent tunnelling")

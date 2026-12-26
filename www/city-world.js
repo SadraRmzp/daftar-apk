@@ -49,6 +49,22 @@ export function createLivingWorld(scene, renderer) {
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
   const isMobile = typeof innerWidth !== 'undefined' && innerWidth < 700;
   const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
+  // Collision registry is declared before any bazaar stall is registered.
+  const crowdObstacles=[];
+  const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
+  const isCrowdBlocked=(px,pz)=>px< -43||px>43||pz< -47||pz>37||
+    crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
+  const crowdPathBlocked=(x0,z0,x1,z1)=>{
+    const distance=Math.hypot(x1-x0,z1-z0),steps=Math.max(1,Math.ceil(distance/.3));
+    for(let k=1;k<=steps;k++){const f=k/steps;if(isCrowdBlocked(x0+(x1-x0)*f,z0+(z1-z0)*f))return true}
+    return false;
+  };
+  addCrowdObstacle(0,-4,23.5,17.5);
+  addCrowdObstacle(17,23,2.6,2.6);
+  addCrowdObstacle(-37,28,7.5,9);
+  addCrowdObstacle(-19,35,4.5,4.5);
+  addCrowdObstacle(-9,25,2.5,2.5);addCrowdObstacle(9,25,2.5,2.5);
+  for(const [x,z] of [[34,20],[41,25],[33,31],[42,34]])addCrowdObstacle(x,z,2.7,2.5);
   const make = (g, m, p, x=0, y=0, z=0) => {
     const o = new THREE.Mesh(g,m); o.position.set(x,y,z); o.castShadow=!isMobile; o.receiveShadow=!isMobile; p.add(o); return o;
   };
@@ -345,22 +361,6 @@ export function createLivingWorld(scene, renderer) {
   }
   trunks.instanceMatrix.needsUpdate=true; crowns.instanceMatrix.needsUpdate=true; root.add(trunks,crowns);
 
-  // Collision registry is declared before any bazaar stall is registered.
-  const crowdObstacles=[];
-  const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
-  const isCrowdBlocked=(px,pz)=>px< -43||px>43||pz< -47||pz>37||
-    crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
-  const crowdPathBlocked=(x0,z0,x1,z1)=>{
-    const distance=Math.hypot(x1-x0,z1-z0),steps=Math.max(1,Math.ceil(distance/.3));
-    for(let k=1;k<=steps;k++){const f=k/steps;if(isCrowdBlocked(x0+(x1-x0)*f,z0+(z1-z0)*f))return true}
-    return false;
-  };
-  addCrowdObstacle(0,-4,23.5,17.5);
-  addCrowdObstacle(17,23,2.6,2.6);
-  addCrowdObstacle(-37,28,7.5,9);
-  addCrowdObstacle(-19,35,4.5,4.5);
-  addCrowdObstacle(-9,25,2.5,2.5);addCrowdObstacle(9,25,2.5,2.5);
-  for(const [x,z] of [[34,20],[41,25],[33,31],[42,34]])addCrowdObstacle(x,z,2.7,2.5);
   // Three public bazaar quarters are distributed through the walled town, away from the palace.
   const shopCatalog=[
     {name:'نان سنگک',kind:'bread'},{name:'پارچه و دیبا',kind:'fabric'},{name:'زرگری',kind:'gold'},

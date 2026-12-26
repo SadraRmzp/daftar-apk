@@ -951,7 +951,7 @@ async function startLivingWorld(){
     const module=await import('./city-world.js');
     livingWorld=module.createLivingWorld(scene,renderer);
   }catch(error){
-    console.warn('Optional living-city layer skipped:',error);
+    console.error('Living-city layer failed to load:',error);\n    try{parent.postMessage({type:'city-layer-error',message:String(error?.message||error).slice(0,180)},'*')}catch{}
     livingWorld={update(){}};
   }
 }

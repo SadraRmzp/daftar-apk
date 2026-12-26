@@ -58,6 +58,8 @@ jobs:
           node --check www/city-world.js
       - name: City integrity regression checks
         run: python scripts/check_city_integrity.py
+      - name: City runtime smoke tests
+        run: node scripts/check_city_runtime.mjs
       - name: Offline 3D library
         run: |
           T=node_modules/three
