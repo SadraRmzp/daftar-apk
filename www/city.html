@@ -33,10 +33,10 @@ body.film #filmui{display:block}body.walk #walkui{display:block}
 #bubble{position:fixed;top:64px;left:12px;right:12px;max-width:480px;margin:auto;background:#1c1533ee;border:2px solid #e9b949;border-radius:16px;padding:10px 14px;font-size:14px;display:none}
 
 /* رابط شهر: شیشهٔ تیره، سلسله‌مراتب بهتر و بازخورد لمسی */
-.top{padding:calc(14px + env(safe-area-inset-top,0px)) 72px 34px;background:linear-gradient(180deg,#100d25e8 0%,#17132b99 58%,transparent);backdrop-filter:blur(9px)}
+.top{padding:calc(14px + env(safe-area-inset-top,0px)) 72px 34px;background:linear-gradient(180deg,#100d25e8 0%,#17132b99 58%,transparent)}
 h1{font-size:clamp(25px,5vw,34px);letter-spacing:.2px;text-shadow:0 2px 0 #7b4b26,0 5px 18px #000b}
 #sub{display:inline-block;margin-top:3px;padding:3px 11px;border:1px solid #f6d28a44;border-radius:99px;background:#1a1539a8;color:#fff0cc}
-#tags span{border:1px solid #ffffff22;box-shadow:0 3px 10px #0004;backdrop-filter:blur(8px)}
+#tags span{border:1px solid #ffffff22;box-shadow:0 3px 10px #0004}
 .bottom{padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));gap:10px}
 #talk,.panel{background:linear-gradient(145deg,#302451f2,#17142df5);border:1px solid #f1c66d88;box-shadow:0 12px 34px #0008,inset 0 1px #ffffff18}
 #talk{border-radius:19px;padding:12px 15px;transition:transform .18s ease,border-color .18s ease}
@@ -48,14 +48,14 @@ h1{font-size:clamp(25px,5vw,34px);letter-spacing:.2px;text-shadow:0 2px 0 #7b4b2
 .bar{height:9px;background:#100d25;border:1px solid #ffffff22;box-shadow:inset 0 1px 3px #0008}
 .bar i{border-radius:8px;box-shadow:0 0 12px #ffd77899}
 #tools{top:calc(124px + env(safe-area-inset-top,0px));gap:9px}
-#tools button,#leave,#filmEnd{border:1px solid #f1ce7b99;background:linear-gradient(145deg,#30264fef,#17132deF);box-shadow:0 5px 16px #0007,inset 0 1px #ffffff18;backdrop-filter:blur(12px)}
+#tools button,#leave,#filmEnd{border:1px solid #f1ce7b99;background:linear-gradient(145deg,#30264fef,#17132deF);box-shadow:0 5px 16px #0007,inset 0 1px #ffffff18}
 button{min-height:38px;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
 button:active{transform:translateY(1px) scale(.98);filter:brightness(.95)}
 button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 #pad{background:radial-gradient(circle at 35% 30%,#59477a99,#16112fbf);box-shadow:0 8px 26px #0007,inset 0 1px #ffffff33}
 #nub{box-shadow:0 3px 12px #0008,inset 0 1px #ffffff99}
 #hi{border:1px solid #fff0b0;box-shadow:0 7px 22px #0008}
-#bubble{box-shadow:0 12px 30px #0008;backdrop-filter:blur(14px)}
+#bubble{box-shadow:0 12px 30px #0008}
 #cap{letter-spacing:.2px}
 @media(max-width:420px){.top{padding-left:68px;padding-right:68px}h1{font-size:25px}#sub{font-size:11px}.bottom{padding-left:8px;padding-right:8px}}
 @media(prefers-reduced-motion:no-preference){#talk{animation:panelIn .55s cubic-bezier(.2,.8,.2,1) both}.panel{animation:panelIn .7s cubic-bezier(.2,.8,.2,1) both}@keyframes panelIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}}
@@ -87,19 +87,10 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));renderer.setSize(innerWidth,innerHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xc9786a,230,520);
-// نقشهٔ محیطِ رویه‌ای برای بازتاب طبیعی‌تر طلا، آب و کاشی‌ها
-const envCanvas=document.createElement('canvas');envCanvas.width=1024;envCanvas.height=512;
-const envCtx=envCanvas.getContext('2d'),envGrad=envCtx.createLinearGradient(0,0,0,512);
-[[0,'#17294f'],[.38,'#596887'],[.56,'#c28c79'],[.64,'#e8b17c'],[1,'#243b43']].forEach(([p,c])=>envGrad.addColorStop(p,c));
-envCtx.fillStyle=envGrad;envCtx.fillRect(0,0,1024,512);
-const sunGlow=envCtx.createRadialGradient(760,275,2,760,275,190);sunGlow.addColorStop(0,'rgba(255,224,166,.9)');sunGlow.addColorStop(.18,'rgba(255,181,119,.32)');sunGlow.addColorStop(1,'rgba(255,181,119,0)');
-envCtx.fillStyle=sunGlow;envCtx.fillRect(560,75,400,400);
-envCtx.fillStyle='#38434c';envCtx.beginPath();envCtx.moveTo(0,330);for(let x=0;x<=1024;x+=32)envCtx.lineTo(x,290+Math.sin(x*.018)*22+Math.sin(x*.047)*12);envCtx.lineTo(1024,512);envCtx.lineTo(0,512);envCtx.closePath();envCtx.fill();
-const envMap=new THREE.CanvasTexture(envCanvas);envMap.mapping=THREE.EquirectangularReflectionMapping;envMap.colorSpace=THREE.SRGBColorSpace;scene.environment=envMap;scene.environmentIntensity=.62;
 const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,1,900);
 const controls=new OrbitControls(camera,renderer.domElement);
 Object.assign(controls,{enableDamping:true,enablePan:false,minDistance:30,maxDistance:300,maxPolarAngle:1.48,minPolarAngle:.45,autoRotate:true,autoRotateSpeed:.35});
@@ -120,7 +111,7 @@ vec3 g=floor(d*190.);float st=step(.9965,h(g))*(.6+.4*sin(time*2.+h(g.yzx)*30.))
 gl_FragColor=vec4(c,1.);}`})));
 const hemi=new THREE.HemisphereLight(0xffffff,0x6b4030,1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,3);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<700?1024:2048,innerWidth<700?1024:2048);
-Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:240});sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=3;scene.add(sun);
+Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:240});sun.shadow.bias=-.0004;sun.shadow.normalBias=.4;scene.add(sun);
 
 /* بافت‌ها */
 function tex(w,h,draw,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
@@ -138,10 +129,10 @@ const ground=mk(new THREE.CircleGeometry(340,64),M(0xffffff,{map:tex(512,512,(g,
 for(let i=0;i<64;i++){const a=i/64*Math.PI*2+rnd(-.05,.05),r=rnd(200,285),h=rnd(14,42),R=rnd(34,62);
   const geo=new THREE.ConeGeometry(R,h,11,5),p=geo.attributes.position;for(let k=0;k<p.count;k++){const y=p.getY(k),x=p.getX(k),z=p.getZ(k),f=1+.3*Math.sin(x*.21+i)*Math.cos(z*.17+y*.3);p.setXYZ(k,x*f,y>h*.3?y*.72+Math.sin(x*.4+z*.33+i)*h*.09:y,z*f)}geo.computeVertexNormals();
   const m=mk(geo,M(i%2?0x8a5a6c:0x9a6660,{flatShading:true}),Math.cos(a)*r,h/2-3,Math.sin(a)*r);m.rotation.y=rnd(0,3);m.castShadow=m.receiveShadow=false}
-for(let i=0;i<130;i++){const a=rnd(0,7),r=rnd(48,130);const m=mk(new THREE.DodecahedronGeometry(rnd(.3,1.6),0),M(0xa8744e,{flatShading:true}),Math.cos(a)*r,.3,Math.sin(a)*r);m.rotation.set(rnd(0,3),rnd(0,3),0)}
+for(let i=0;i<130;i++){const a=rnd(0,7),r=rnd(48,130);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<10&&z>35&&z<95)continue;/* راه دروازه باز بماند */const m=mk(new THREE.DodecahedronGeometry(rnd(.3,1.6),0),M(0xa8744e,{flatShading:true}),x,.3,z);m.rotation.set(rnd(0,3),rnd(0,3),0)}
 
 /* قطعه‌ها */
-const fires=[],flags=[],people=[],waters=[],foliage=[],lamps=[];
+const fires=[],flags=[],people=[],waters=[],foliage=[];
 const smoke=[];
 function column(x,z,h,p,cap=true){mk(new THREE.BoxGeometry(2.2,.5,2.2),light,x,.25,z,p);mk(new THREE.CylinderGeometry(.9,1.15,.8,20),trim,x,.9,z,p);
   const g=new THREE.CylinderGeometry(.55,.7,h,48,1),pos=g.attributes.position;
@@ -166,10 +157,8 @@ function person(x,z,c,rx,rz,y=0,p=scene){const g=new THREE.Group();p.add(g);cons
   const arms=[-1,1].map(side=>{const a=mk(new THREE.CapsuleGeometry(.11,.5,4,8),robe,side*.37,1.02,0,g);a.rotation.z=-side*.35;return a});
   const legs=[-1,1].map(side=>{const pivot=grp(side*.16,.38,0,g);mk(new THREE.CylinderGeometry(.105,.12,.42,8),dark,0,-.18,0,pivot);return pivot});
   people.push({g,x,z,rx,rz,y,a:rnd(0,7),v:rnd(.12,.3)*(Math.random()<.5?-1:1),arms,legs,phase:rnd(0,7)})}
-function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(256,256,(g,w,h)=>{g.fillStyle='#176f83';g.fillRect(0,0,w,h);for(let i=0;i<54;i++){const a=rnd(0,w),b=rnd(0,h);g.strokeStyle=`rgba(190,245,239,${rnd(.08,.3)})`;g.lineWidth=rnd(1,3);g.beginPath();g.moveTo(a,b);g.quadraticCurveTo(a+14,b-5,a+32,b);g.stroke()}},w/5,d/5);
-  const m=new THREE.MeshPhysicalMaterial({color:0xffffff,map:t,roughness:.17,metalness:.16,clearcoat:.9,clearcoatRoughness:.1,envMapIntensity:1.15});
-  m.onBeforeCompile=shader=>{shader.uniforms.uTime={value:0};shader.vertexShader=shader.vertexShader.replace('#include <common>',' #include <common>\nuniform float uTime;');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.z += sin(position.x*1.55+uTime*1.15)*.035+sin(position.y*2.2-uTime*1.65)*.022;');m.userData.shader=shader};
-  const mesh=mk(new THREE.PlaneGeometry(w,d,36,36),m,x,.72,z,p);mesh.rotation.x=-Math.PI/2;mesh.castShadow=false;waters.push({texture:t,material:m})}
+function water(w,d,x,z,p){box(w+1.2,.7,d+1.2,light,x,.35,z,p);const t=tex(128,128,(g,w,h)=>{g.fillStyle='#1f7f93';g.fillRect(0,0,w,h);g.strokeStyle='#bff6ee';g.lineWidth=2;for(let i=0;i<26;i++){g.globalAlpha=rnd(.15,.6);g.beginPath();const a=rnd(0,w),b=rnd(0,h);g.moveTo(a,b);g.quadraticCurveTo(a+8,b-4,a+18,b);g.stroke()}},w/6,d/6);
+  const m=mk(new THREE.PlaneGeometry(w,d),M(0xffffff,{map:t,roughness:.15,metalness:.35}),x,.72,z,p);m.rotation.x=-Math.PI/2;m.castShadow=false;waters.push(t)}
 
 const mudA=M(0xc89266),mudB=M(0xb57c55),cloth=c=>M(c,{side:THREE.DoubleSide}),skinM=M(0xc98e65),green=M(0x4f8a3d,{flatShading:true}),wheat=M(0xe0b84e);
 const grp=(x=0,y=0,z=0,p=scene)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g};
@@ -197,9 +186,9 @@ function house(x,z,s,p,ry){const g=grp(x,0,z,p);g.rotation.y=ry;g.scale.setScala
   const dome=ball(1.7,mudB,0,3.15,0,g,20);dome.scale.y=.75;
   // قاب سنگی درگاه و قوس ورودی
   box(1.35,2.05,.22,trim,0,1.08,2.08,g);box(.94,1.8,.12,dark,0,.95,2.22,g);
-  const arch=mk(new THREE.TorusGeometry(.58,.12,8,24,Math.PI),gold,0,1.82,2.22,g);arch.rotation.z=Math.PI;
+  const arch=mk(new THREE.TorusGeometry(.58,.12,8,24,Math.PI),gold,0,1.82,2.22,g);
   box(1.55,.14,.28,trim,0,2.02,2.16,g);
-  for(const k of[-1.5,1.5]){const frame=box(.94,.92,.2,trim,k,1.95,2.08,g);const w=box(.68,.68,.12,M(0x3b2026,{emissive:0xffb347,emissiveIntensity:0}),k,1.95,2.2,g);w.userData.lamp=1;lamps.push(w);
+  for(const k of[-1.5,1.5]){const frame=box(.94,.92,.2,trim,k,1.95,2.08,g);const w=box(.68,.68,.12,M(0x3b2026,{emissive:0xffb347,emissiveIntensity:0}),k,1.95,2.2,g);w.userData.lamp=1;
     box(.12,1,.12,gold,k,1.95,2.29,g);box(.9,.1,.12,gold,k,1.95,2.29,g);}
   // نوارهای تزئینی و کتیبهٔ کوچک فیروزه‌ای
   for(const side of[-1,1])box(.13,2.9,.12,gold,side*2.28,1.7,2.04,g);
@@ -218,7 +207,7 @@ stage([20,33],g=>{const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<6;
 const WZ=40;
 function wall(x1,z1,x2,z2,p){const L=Math.hypot(x2-x1,z2-z1),g=grp((x1+x2)/2,0,(z1+z2)/2,p);g.rotation.y=-Math.atan2(z2-z1,x2-x1);sbox(L,4.6,2,0,2.3,0,g);for(let x=-L/2+1;x<L/2;x+=2.2){box(1.1,.9,.5,light,x,5,.75,g);box(1.1,.9,.5,light,x,5,-.75,g)}}
 function tower(x,z,p){sbox(5,8,5,x,4,z,p);box(5.6,.5,5.6,gold,x,8.2,z,p);box(5.25,.16,5.25,teal,x,7.88,z,p);for(const side of[-1,1]){box(.24,5.6,.18,gold,x+side*2.38,4,z+2.56,p);box(5.1,.18,.18,gold,x,6.6,z+2.56,p)}
-  const slit=box(.46,1.7,.12,M(0x211c36,{emissive:0xffb34d,emissiveIntensity:.08}),x,4.4,z+2.56,p);slit.userData.lamp=1;lamps.push(slit);
+  const slit=box(.46,1.7,.12,M(0x211c36,{emissive:0xffb34d,emissiveIntensity:.08}),x,4.4,z+2.56,p);slit.userData.lamp=1;
   cone(3.6,3,M(0x1f7a80,{roughness:.5}),x,9.9,z,p,4).rotation.y=Math.PI/4;const fin=cone(.24,.8,gold,x,11.8,z,p,8);fin.userData.spin=1;flag(x,11,z,p,0x9c2f3d)}
 stage([0,WZ],g=>{wall(-46,WZ,-10,WZ,g);wall(10,WZ,46,WZ,g);wall(-46,WZ,-46,-50,g);wall(46,WZ,46,-50,g);wall(-46,-50,46,-50,g);for(const x of[-46,46])for(const z of[WZ,-50])tower(x,z,g);
   for(const s of[-1,1]){sbox(5,11,6,s*7,5.5,WZ,g);box(5.6,.6,6.6,gold,s*7,11.2,WZ,g);merlons(5.4,6.4,11.5,g,s*7,WZ);box(5.2,1.4,6.2,M(0xffffff,{map:tileTex(3,1)}),s*7,9.6,WZ,g);flag(s*7,11.5,WZ,g,0x1f7a80)}
@@ -290,9 +279,9 @@ function firework(){const n=220,p=points(n,1.3,new THREE.Color().setHSL(Math.ran
 /* شب و روز */
 let nightT=0,stormK=0;
 const C=h=>new THREE.Color(h),mix=(a,b,t)=>C(a).lerp(C(b),t);
-function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);scene.environmentIntensity=.28+.38*(1-t);
+function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);
   skyU.top.value=sand(mix(0x233a7a,0x04051a,t));skyU.mid.value=sand(mix(0x8a5f9e,0x141a45,t));skyU.low.value=sand(mix(0xffc27a,0x3a2f5e,t));skyU.sunC.value=mix(0xffb45a,0x9fb8ff,t);skyU.night.value=(.2+.8*t)*(1-k);
-  scene.fog.color=sand(mix(0xc98a86,0x241f48,t));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=mix(0xffd2a0,0x8ea6ff,t);sun.intensity=(3.2-1.3*t)*(1-k*.35);sun.position.set(-60,38+t*30,-25+t*60);hemi.color=mix(0xbfd0ff,0x8494e0,t);hemi.intensity=1.35-.15*t;
+  scene.fog.color=sand(mix(0xc98a86,0x241f48,t));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=mix(0xffd2a0,0x8ea6ff,t);sun.intensity=(3.2-2.3*t)*(1-k*.35);sun.position.set(-60,38+t*30,-25+t*60);hemi.color=mix(0xbfd0ff,0x4a5aa8,t);hemi.intensity=1.25-.65*t;
   bloom.strength=.26+.55*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
 
 /* ساختن صحنه از روی داده */
@@ -395,14 +384,14 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   for(const c of clouds){const a=c.a;for(let i=0;i<a.count;i++){let y=a.getY(i)+c.vy*dt,x=a.getX(i)+Math.sin(t+i)*c.sway*dt;if(c.kind==='storm'){x+=dt*(14+i%9);if(x>70)x=-70}if(y<0)y=34;if(y>34)y=0;a.setXYZ(i,x,y,a.getZ(i))}a.needsUpdate=true}
   for(const f of fires){const dim=1-stormK*.6;f.f.forEach((m,i)=>{m.scale.y=(1+.25*Math.sin(t*(9+i*3)+f.s+i))*dim;m.rotation.z=.12*Math.sin(t*7+f.s+i)});f.l.intensity=(12+38*nightT)*(1+.18*Math.sin(t*13+f.s))*dim}
   for(const m of flags){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),gust=Math.sin(t*1.35+stormK*2)+.35*Math.sin(t*2.7+x*1.8);p.setZ(i,(Math.sin(x*2.4-t*(4+stormK*7))*.17+gust*.045)*x/1.3)}p.needsUpdate=true}
-  for(const h of people){h.a+=h.v*dt;h.g.position.set(h.x+Math.cos(h.a)*h.rx,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,h.z+Math.sin(h.a)*h.rz);if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.z=-.35+gait*.22;h.arms[1].rotation.z=.35-gait*.22;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(Math.cos(h.a)*h.rx,-Math.sin(h.a)*h.rz);h.g.position.y+=Math.abs(gait)*.025}}
+  for(const h of people){h.a+=h.v*dt;h.g.position.set(h.x+Math.cos(h.a)*h.rx,h.y+Math.abs(Math.sin(t*6+h.rx))*.07,h.z+Math.sin(h.a)*h.rz);if(h.arms){const gait=Math.sin(t*5+h.phase);h.arms[0].rotation.z=-.35+gait*.22;h.arms[1].rotation.z=.35-gait*.22;h.legs[0].rotation.x=gait*.28;h.legs[1].rotation.x=-gait*.28;h.g.rotation.y=Math.atan2(-Math.sin(h.a)*h.rx*h.v,Math.cos(h.a)*h.rz*h.v);h.g.position.y+=Math.abs(gait)*.025}}
   foliage.forEach(f=>{f.mesh.rotation.z=Math.sin(t*.8+f.phase)*f.amp;f.mesh.rotation.x=Math.cos(t*.65+f.phase)*f.amp*.45});
-  waters.forEach(w=>{w.texture.offset.y=t*.03;w.texture.offset.x=Math.sin(t*.3)*.04;if(w.material.userData.shader)w.material.userData.shader.uniforms.uTime.value=t});
+  waters.forEach(w=>{w.offset.y=t*.03;w.offset.x=Math.sin(t*.3)*.04});
   flying.forEach((k,i)=>{k.rotation.z=Math.sin(t*1.6+i)*.25;k.position.x+=Math.sin(t*.7+i)*dt*1.5});
   birds.forEach(b=>{const a=t*.14+b.o;b.g.position.set(Math.cos(a)*b.r,b.h+Math.sin(t+b.o)*1.5,Math.sin(a)*b.r);b.g.rotation.y=-a;b.w[0].rotation.z=Math.sin(t*8+b.o)*.5;b.w[1].rotation.z=-b.w[0].rotation.z;b.g.visible=nightT<.5&&!stormK&&!!info?.built});
   if(!film&&!walk&&!shot&&info&&!info.preview&&!anim.length&&(intro>=1||userMoved)&&life>6){shot=true;snapshot()}
   if(film)filmStep(dt);if(walk)walkStep(dt);else if(!film)controls.update(dt);if(chest.visible){chest.position.y=Math.abs(Math.sin(t*3))*.5;chestGlow.intensity=20+Math.sin(t*5)*8}
-  lamps.forEach((m,i)=>{m.material.emissiveIntensity=(nightT*.9)+nightT*(.12+.1*Math.sin(t*2.4+i*.7))});composer.render();if($('#load'))$('#load').remove()};
+  composer.render();if($('#load'))$('#load').remove()};
 renderer.setAnimationLoop(renderFrame);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clock.getDelta();}else{clock.getDelta();}});
 /* غنیمت‌ها */
@@ -429,7 +418,7 @@ function syncChest(){chest.visible=!!info.chests}
 /* فیلم تاریخ */
 let film=null,walk=null;
 const faDate=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c,12).toLocaleDateString('fa-IR',{month:'long',day:'numeric'})};
-function startFilm(){if(!info||film)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('film');
+function startFilm(){if(!info||film)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('film');
   const n=info.built;stages.forEach(s=>s.g.visible=false);film={t:0,i:0,n,a:-.5};
   $('#cap').textContent=n?'روزی روزگاری، اینجا جز باد چیزی نبود...':'تاریخِ تو هنوز نوشته نشده. اولین سنگ را که بگذاری، فیلم شروع می‌شود.'}
 function filmStep(dt){film.t+=dt;film.a+=dt*.12;const k=film.n?Math.min(1,film.i/film.n):0,d=(camera.aspect<.8?110:80)+k*(camera.aspect<.8?110:55);
@@ -438,7 +427,7 @@ function filmStep(dt){film.t+=dt;film.a+=dt*.12;const k=film.n?Math.min(1,film.i
   if(film.i<film.n&&film.t>due){const h=info.history[film.i];drop(stages[film.i].g);anim.forEach(a=>{if(a.t<-1.3)a.t+=1.4});
     $('#cap').textContent=`${info.preview?'':faDate(h.date)+': '}«${h.name}» برپا شد`;film.i++}
   else if(film.i===film.n&&film.t>due+2&&!film.end){film.end=true;if(film.n){$('#cap').textContent=`و این است سرزمینِ تو، ${info.title}!`;fw=8}}}
-function endFilm(){if(!film)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});stages.forEach((s,i)=>s.g.visible=i<info.built);film=null;controls.enabled=true;document.body.classList.remove('film');camera.position.copy(over.p);controls.target.copy(over.t)}
+function endFilm(){if(!film)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});stages.forEach((s,i)=>s.g.visible=i<info.built);film=null;controls.enabled=true;document.body.classList.remove('film');camera.position.copy(over.p);controls.target.copy(over.t)}
 $('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
 
 /* قدم زدن */
@@ -447,7 +436,7 @@ const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);return L};
 function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
-function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
+function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
   walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 function endWalk(){if(!walk)return;walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
