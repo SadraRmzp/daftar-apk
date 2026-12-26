@@ -888,7 +888,7 @@ export function createLivingWorld(scene, renderer) {
         const leg=make(simpleLegGeo,wood,g,side*.2,.48,0);legs.push(leg);
       }
     }
-    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,baseRadius,speed:.055+r()*.025,direction:route===0?1:-1,route,head,detailed:i<detailedCount,travelled:0,spawned});
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,baseRadius,speed:.055+r()*.025,direction:route===0?1:-1,route,head,face,detailed:i<detailedCount,travelled:0,spawned});
   }
 
   // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.
