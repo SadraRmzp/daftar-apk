@@ -371,39 +371,146 @@ export function createLivingWorld(scene, renderer) {
     {name:'شیرینی‌پزی',kind:'sweets'},{name:'عطر و روغن',kind:'perfume'},{name:'ابزار کشاورزی',kind:'tools'}
   ];
   const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
+  // Reusable, higher-detail merchandise geometry. Every stall shares geometry/materials
+  // so richer inventories do not multiply GPU resources unnecessarily.
   const stockGeo={
-    loaf:new THREE.SphereGeometry(.32,10,8),jar:new THREE.CylinderGeometry(.19,.24,.52,10),
-    roll:new THREE.CylinderGeometry(.16,.16,.68,10),fruit:new THREE.SphereGeometry(.22,10,8),
-    coin:new THREE.CylinderGeometry(.19,.19,.055,12),pot:new THREE.CylinderGeometry(.19,.28,.48,10),
-    book:new THREE.BoxGeometry(.42,.12,.32),ingot:new THREE.BoxGeometry(.38,.16,.22),
-    carpet:new THREE.BoxGeometry(.56,.12,.38),box:new THREE.BoxGeometry(.38,.3,.3),
-    ring:new THREE.TorusGeometry(.19,.055,6,14),bottle:new THREE.CylinderGeometry(.11,.16,.42,9),
-    handle:new THREE.CylinderGeometry(.035,.045,.72,7)
+    loaf:new THREE.SphereGeometry(.38,18,14),
+    jar:new THREE.LatheGeometry([new THREE.Vector2(.08,0),new THREE.Vector2(.2,.04),new THREE.Vector2(.28,.18),new THREE.Vector2(.25,.42),new THREE.Vector2(.14,.55),new THREE.Vector2(.13,.68),new THREE.Vector2(.19,.7)],14),
+    amphora:new THREE.LatheGeometry([new THREE.Vector2(.08,0),new THREE.Vector2(.22,.06),new THREE.Vector2(.42,.25),new THREE.Vector2(.48,.58),new THREE.Vector2(.34,.92),new THREE.Vector2(.18,1.08),new THREE.Vector2(.13,1.34),new THREE.Vector2(.2,1.4)],18),
+    bowl:new THREE.LatheGeometry([new THREE.Vector2(.08,0),new THREE.Vector2(.34,.02),new THREE.Vector2(.48,.12),new THREE.Vector2(.52,.28),new THREE.Vector2(.45,.32),new THREE.Vector2(.39,.2)],18),
+    roll:new THREE.CylinderGeometry(.19,.19,.82,16),
+    fruit:new THREE.SphereGeometry(.25,14,12),
+    coin:new THREE.CylinderGeometry(.2,.2,.045,20),
+    book:new THREE.BoxGeometry(.48,.13,.36),
+    ingot:new THREE.BoxGeometry(.42,.17,.25),
+    carpet:new THREE.BoxGeometry(.72,.1,.48),
+    box:new THREE.BoxGeometry(.42,.34,.34),
+    ring:new THREE.TorusGeometry(.2,.045,8,20),
+    bottle:new THREE.LatheGeometry([new THREE.Vector2(.08,0),new THREE.Vector2(.16,.04),new THREE.Vector2(.17,.28),new THREE.Vector2(.1,.38),new THREE.Vector2(.07,.55),new THREE.Vector2(.1,.58)],14),
+    handle:new THREE.CylinderGeometry(.04,.055,.78,9),
+    blade:new THREE.BoxGeometry(.12,.62,.08),
+    plank:new THREE.BoxGeometry(.2,.12,1.1),
+    shoe:new THREE.LatheGeometry([new THREE.Vector2(.06,0),new THREE.Vector2(.16,.03),new THREE.Vector2(.24,.12),new THREE.Vector2(.2,.2)],12)
   };
+  const makeWovenTexture=(base,accent,pattern)=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
+    for(let i=0;i<256;i+=6){
+      ctx.fillStyle=i%12===0?accent:'rgba(20,12,8,.12)';
+      if(pattern==='stripe')ctx.fillRect(i,0,3,256);
+      else {ctx.fillRect(0,i,256,2);ctx.fillRect(i,0,2,256)}
+    }
+    if(pattern==='carpet'){
+      ctx.strokeStyle=accent;ctx.lineWidth=5;ctx.strokeRect(12,12,232,232);
+      ctx.lineWidth=2;ctx.strokeRect(20,20,216,216);
+      for(let y=34;y<230;y+=24)for(let x=34;x<230;x+=24){
+        ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.stroke();
+      }
+    }
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
+    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+  };
+  const fabricTexture=makeWovenTexture('#315c78','#d9b66e','stripe');
+  const silkTexture=makeWovenTexture('#536d91','#e5c27c','stripe');
+  const carpetTexture=makeWovenTexture('#873844','#d8b16b','carpet');
   const stockMat={
-    bread:mat(0xc58a45),fabric:mat(0x285b78),gold:mat(0xdcb34e,.3,{metalness:.65}),
-    pottery:mat(0x9b4931),spice:mat(0xb65a28),fruit:mat(0x8c3d31),
-    books:mat(0x67452e),iron:mat(0x59636a,.42,{metalness:.55}),carpet:mat(0x8e3540),
-    leather:mat(0x68442d),herbs:mat(0x4d7041),copper:mat(0xb97843,.38,{metalness:.48}),
-    grain:mat(0xc6a15b),silk:mat(0x4e6f91),wood:mat(0x805432),
-    sweets:mat(0xe4b65d),perfume:mat(0x277b78),tools:mat(0x687078,.4,{metalness:.58})
+    bread:mat(0xc58a45,.88),fabric:mat(0xffffff,.94,{map:fabricTexture}),gold:mat(0xdcb34e,.24,{metalness:.72}),
+    pottery:mat(0x9b4931,.48),spice:mat(0xb65a28,.95),fruit:mat(0x8c3d31,.34),
+    books:mat(0x67452e,.82),iron:mat(0x59636a,.38,{metalness:.62}),carpet:mat(0xffffff,.96,{map:carpetTexture}),
+    leather:mat(0x68442d,.82),herbs:mat(0x4d7041,.95),copper:mat(0xb97843,.3,{metalness:.62}),
+    grain:mat(0xc6a15b,.95),silk:mat(0xffffff,.42,{map:silkTexture}),wood:mat(0x805432,.88),
+    sweets:mat(0xe4b65d,.45),perfume:mat(0x277b78,.2,{metalness:.12}),tools:mat(0x687078,.36,{metalness:.66})
   };
+  const produceMats=[mat(0xb63b32,.36),mat(0xe1a52f,.4),mat(0x648b3e,.42),mat(0x7d4a9c,.38)];
+  const trimMat=mat(0xd9b66e,.38,{metalness:.38}), pageMat=mat(0xe4d4ad,.96), darkWood=mat(0x3e2a20,.92);
   function addShopStock(parent,x,z,kind){
-    box(parent,4.35,.42,1.12,wood,x,.72,z+4.25);
+    // Deep timber counter, inset display trays and carved corner supports.
+    box(parent,4.55,.22,1.35,darkWood,x,.62,z+4.2);
+    box(parent,4.45,.12,1.28,wood,x,.79,z+4.2);
+    for(const sx of [-2.05,2.05])for(const sz of [-.42,.42])box(parent,.13,.72,.13,darkWood,x+sx,.35,z+4.2+sz);
     const put=(geo,material,px,py,pz,sx=1,sy=1,sz=1,rz=0)=>{
       const item=make(geo,material,parent,px,py,pz);item.scale.set(sx,sy,sz);item.rotation.z=rz;return item;
     };
-    const m=stockMat[kind], positions=[x-1.25,x,x+1.25];
-    if(kind==='bread')positions.forEach((px,i)=>put(stockGeo.loaf,m,px,1.06,z+4.18,.95,.58,.72,i%2?.2:-.12));
-    else if(kind==='fabric'||kind==='silk')positions.forEach((px,i)=>put(stockGeo.roll,m,px,1.1,z+4.18,.95,.95,.95,Math.PI/2));
-    else if(kind==='gold')positions.forEach((px,i)=>{put(stockGeo.ring,m,px,1.05,z+4.18);put(stockGeo.coin,m,px+.28,1.0,z+4.18)});
-    else if(kind==='pottery'||kind==='copper'||kind==='perfume')positions.forEach((px,i)=>put(kind==='perfume'?stockGeo.bottle:stockGeo.pot,m,px,1.12,z+4.18,1,1,1));
-    else if(kind==='spice'||kind==='herbs'||kind==='grain')positions.forEach((px,i)=>{put(stockGeo.jar,m,px,1.1,z+4.18);put(stockGeo.fruit,kind==='herbs'?leaf:stockMat.spice,px,1.4,z+4.18,.65,.42,.65)});
-    else if(kind==='fruit'||kind==='sweets')positions.forEach((px,i)=>put(stockGeo.fruit,m,px,1.1,z+4.18,1,.85,1));
-    else if(kind==='books')positions.forEach((px,i)=>put(stockGeo.book,m,px,1.0+i*.04,z+4.18,1,1,1,i*.08));
-    else if(kind==='iron'||kind==='tools')positions.forEach((px,i)=>{put(stockGeo.ingot,m,px,1.0,z+4.18);put(stockGeo.handle,wood,px+.28,1.15,z+4.18,1,1,1,.12)});
-    else if(kind==='carpet')positions.forEach((px,i)=>put(stockGeo.carpet,m,px,1.0,z+4.18,1.2,1.3,1.15));
-    else if(kind==='leather'||kind==='wood')positions.forEach((px,i)=>put(stockGeo.box,m,px,1.1,z+4.18,1.1,1,1));
+    const tray=(px,pz,w=1.12,d=.72)=>{box(parent,w,.08,d,darkWood,px,.9,pz);box(parent,w-.12,.035,d-.12,wood,px,.955,pz)};
+    const m=stockMat[kind], positions=[x-1.35,x,x+1.35], front=z+4.18;
+    if(kind==='bread'){
+      tray(x,front,3.95,.92);
+      positions.forEach((px,i)=>{const loaf=put(stockGeo.loaf,m,px,1.13,front,.9,.58,1.25,i%2?.16:-.12);loaf.rotation.z=i===1?.1:-.08});
+      for(let i=0;i<3;i++)put(stockGeo.loaf,mat(0xd8a85f,.9),x-1+i*.95,1.08,front-.32,.45,.34,.55);
+    }else if(kind==='fabric'||kind==='silk'){
+      positions.forEach((px,i)=>{
+        const roll=put(stockGeo.roll,m,px,1.12,front,.9,1,1,Math.PI/2);
+        put(stockGeo.roll,trimMat,px,1.12,front+.43,.92,.16,.16,Math.PI/2);
+        const drape=make(new THREE.PlaneGeometry(1.12,1.35,8,10),m,parent,px,2.05,z+3.0);
+        const a=drape.geometry.attributes.position;
+        for(let v=0;v<a.count;v++){const xx=a.getX(v),yy=a.getY(v);a.setZ(v,.08*Math.sin(xx*8)+.035*Math.cos(yy*9))}
+        a.needsUpdate=true;drape.geometry.computeVertexNormals();drape.rotation.y=(i-1)*.08;
+      });
+      box(parent,3.9,.12,.18,wood,x,2.75,z+3.0);
+    }else if(kind==='gold'){
+      positions.forEach((px,i)=>{
+        for(let k=0;k<3;k++)put(stockGeo.coin,m,px-.22,1.02+k*.055,front);
+        put(stockGeo.ring,m,px+.25,1.08,front);
+        put(stockGeo.ring,trimMat,px+.25,1.16,front,.72,.72,.72);
+      });
+      const necklace=make(new THREE.TorusGeometry(.48,.035,8,36),m,parent,x,1.28,front-.05);necklace.scale.set(1,.72,1);
+    }else if(kind==='pottery'||kind==='copper'){
+      positions.forEach((px,i)=>{
+        const vessel=put(stockGeo.amphora,m,px,1.02,front,.72,.72,.72);
+        put(stockGeo.bowl,kind==='copper'?trimMat:m,px+.45,1.0,front-.08,.72,.7,.72);
+        if(kind==='copper')put(stockGeo.handle,trimMat,px-.35,1.12,front,.65,.55,.65);
+      });
+    }else if(kind==='perfume'){
+      positions.forEach((px,i)=>{
+        put(stockGeo.bottle,m,px,1.02,front,.9,.9,.9);
+        put(stockGeo.handle,trimMat,px,1.62,front,.48,.18,.48);
+        put(stockGeo.ring,trimMat,px,1.22,front,.7,.7,.7);
+      });
+    }else if(kind==='spice'||kind==='herbs'||kind==='grain'){
+      positions.forEach((px,i)=>{
+        tray(px,front,.98,.84);
+        const bowl=put(stockGeo.bowl,kind==='herbs'?leaf:kind==='grain'?stockMat.grain:stockMat.spice,px,1.02,front);
+        for(let k=0;k<5;k++)put(stockGeo.fruit,produceMats[(i+k)%produceMats.length],px-.28+(k%3)*.28,1.08+(k%2)*.06,front-.12+Math.floor(k/3)*.24,.42,.3,.42);
+        put(stockGeo.jar,kind==='herbs'?stockMat.herbs:stockMat.spice,px,1.12,front+.42,.65,.65,.65);
+      });
+    }else if(kind==='fruit'||kind==='sweets'){
+      tray(x,front,4.05,.95);
+      for(let i=0;i<12;i++){
+        const px=x-1.5+(i%4)*1.0,pz=front-.3+Math.floor(i/4)*.3;
+        const fruit=put(stockGeo.fruit,kind==='sweets'?produceMats[(i+1)%4]:produceMats[i%4],px,1.08+(i%3)*.08,pz,.9,.82,.9);
+      }
+    }else if(kind==='books'){
+      positions.forEach((px,i)=>{
+        for(let k=0;k<3;k++){
+          put(stockGeo.book,k%2?darkWood:stockMat.books,px,1.02+k*.14,front,1,1,1,(i-k)*.08);
+          put(new THREE.BoxGeometry(.38,.018,.3),pageMat,px,1.09+k*.14,front);
+        }
+      });
+      box(parent,3.9,.08,.08,trimMat,x,1.48,front+.35);
+    }else if(kind==='iron'||kind==='tools'){
+      positions.forEach((px,i)=>{
+        put(stockGeo.ingot,m,px,1.02,front);
+        put(stockGeo.handle,wood,px+.28,1.22,front,.8,.8,.8,.12);
+        put(stockGeo.blade,m,px-.25,1.3,front,.8,1,.65,.2);
+      });
+    }else if(kind==='carpet'){
+      positions.forEach((px,i)=>{
+        const rug=put(stockGeo.carpet,m,px,1.0,front,.95,1,1.2,(i-1)*.08);
+        for(let k=0;k<5;k++)box(parent,.035,.04,.16,trimMat,px-.32+k*.16,1.0,front+.28);
+        put(stockGeo.roll,m,px,1.32,front-.18,.9,.9,.9,Math.PI/2);
+      });
+    }else if(kind==='leather'){
+      positions.forEach((px,i)=>{
+        put(stockGeo.shoe,m,px,1.02,front,.95,.8,1.3);
+        put(stockGeo.box,m,px+.38,1.12,front+.18,.9,1.1,.8);
+      });
+    }else if(kind==='wood'){
+      positions.forEach((px,i)=>{
+        put(stockGeo.box,darkWood,px,1.08,front);
+        put(stockGeo.plank,m,px+.32,1.12,front+.12,1,1,1,(i-1)*.1);
+        put(stockGeo.handle,wood,px-.3,1.15,front,.9,.7,.7);
+      });
+    }
   }
   const awningColors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
   function shopLabel(name) {
