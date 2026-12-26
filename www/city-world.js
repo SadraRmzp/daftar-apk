@@ -546,7 +546,7 @@ export function createLivingWorld(scene, renderer) {
       sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
       const label=make(new THREE.PlaneGeometry(3.18,.62),shopLabel(shopCatalog[district*6+i].name),quarter,x,3.8,z+3.245);
       addShopStock(quarter,x,z,shopCatalog[district*6+i].kind);
-       vendorSpots.push({quarter,x,z,clothIndex:(district*6+i+2)%6,phase:r()*Math.PI*2,name:shopCatalog[district*6+i].name});
+       vendorSpots.push({quarter,x,z,district,clothIndex:(district*6+i+2)%6,phase:r()*Math.PI*2,name:shopCatalog[district*6+i].name});
       if(!isMobile || i%3===0) {
         const lamp=new THREE.PointLight(0xffb45c,isMobile?.42:2.8,isMobile?8:12,2);
         lamp.position.set(x,4.1,z+1.8); quarter.add(lamp); lanterns.push(lamp);
@@ -625,16 +625,17 @@ export function createLivingWorld(scene, renderer) {
   const vendors=[];
   for(const spot of vendorSpots) {
     const g=new THREE.Group();g.name='Shopkeeper · '+spot.name;
+    const detailed=!isMobile&&spot.district===2;
     g.position.set(spot.x,0,spot.z+3.45);g.rotation.y=Math.PI;spot.quarter.add(g);
     const cloth=cloths[spot.clothIndex];
     make(simpleBodyGeo,cloth,g,0,1.02,0);
     make(neckGeo,skin,g,0,1.91,0);
     const head=make(headGeo,skin,g,0,2.16,0);
-    if(!isMobile) {
+    if(detailed) {
       const hair=make(hairGeo,hairMat,g,0,2.32,.035);hair.scale.set(1,.66,.9);
     }
     make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.49,0);
-    if(!isMobile)for(const side of[-1,1]) {
+    if(detailed)for(const side of[-1,1]) {
       make(eyeGeo,faceDark,g,side*.11,2.18,-.295);
       const brow=make(browGeo,hairMat,g,side*.11,2.23,-.29);brow.rotation.z=-side*.08;
     }
@@ -646,11 +647,11 @@ export function createLivingWorld(scene, renderer) {
       make(handGeo,skin,pivot,0,-.72,-.015);
       arms.push(pivot);
     }
-    vendors.push({g,head,arms,phase:spot.phase,stallZ:spot.z});
+    vendors.push({g,head,arms,phase:spot.phase,stallZ:spot.z,detailed});
   }
   // Mobile gets a fuller but still geometry-shared crowd; citizens now walk at human pace.
-  const crowdCount=Math.floor((isMobile?56:64)*quality);
-  const detailedCount=Math.min(isMobile?7:14,Math.ceil(crowdCount*.28));
+  const crowdCount=Math.floor((isMobile?56:44)*quality);
+  const detailedCount=Math.min(isMobile?7:9,Math.ceil(crowdCount*.28));
   let crowdSpawnFailures=0;
   for(let i=0;i<crowdCount;i++) {
     const g=new THREE.Group();root.add(g);
@@ -835,6 +836,7 @@ export function createLivingWorld(scene, renderer) {
     detailedCrowdCount:detailedCount,
     vendorCount:vendors.length,
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
+    detailedVendorCount:vendors.filter(v=>v.detailed).length,
     vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length,
     spawnFailures:crowdSpawnFailures,
     get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},

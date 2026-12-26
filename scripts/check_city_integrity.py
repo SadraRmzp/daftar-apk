@@ -20,12 +20,14 @@ require("const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]]" in
         "all 18 shops must be placed inside the walled town in three districts")
 require("const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;" in world,
         "bazaar stalls must leave pedestrian aisles between rows")
-require("vendorSpots.push({quarter,x,z" in world and "const vendors=[]" in world,
+require("vendorSpots.push({quarter,x,z,district" in world and "const vendors=[]" in world,
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
         "shopkeeper population and animation must be measured by runtime diagnostics")
 require("spot.z+3.45" in world and "vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z-v.stallZ>=3.2).length" in world,
         "shopkeepers must be positioned outside solid storefront walls and checked at runtime")
+require("const crowdCount=Math.floor((isMobile?56:44)*quality)" in world and "spot.district===2" in world,
+        "mobile/desktop crowd and close-up vendor detail must use adaptive geometry budgets")
 require("spawned});" in world and "c.g.visible=c.spawned&&" in world,
         "failed citizen spawns must remain hidden after camera culling")
 require("modular_fort_01" not in world and "modular_fort_01" not in city,
