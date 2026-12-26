@@ -151,7 +151,7 @@ float s=max(dot(d,sunDir),0.);c+=sunC*(pow(s,900.)*2.2+pow(s,24.)*.35);
 vec3 g=floor(d*190.);float st=step(.9965,h(g))*(.6+.4*sin(time*2.+h(g.yzx)*30.));c+=vec3(st)*night*smoothstep(.05,.3,y);
 gl_FragColor=vec4(c,1.);}`})));
 const hemi=new THREE.HemisphereLight(0xffffff,0x6b4030,.72);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<700?1024:2048,innerWidth<700?1024:2048);
+const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.castShadow=!isMobile;sun.shadow.mapSize.set(innerWidth<700?1024:2048,innerWidth<700?1024:2048);
 Object.assign(sun.shadow.camera,{left:-68,right:68,top:68,bottom:-68,near:1,far:240});sun.shadow.bias=-.00015;sun.shadow.normalBias=.035;sun.shadow.radius=isMobile?1:2;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;scene.add(sun);
 
 /* بافت‌ها */
@@ -161,7 +161,7 @@ const stoneTex=(rx,ry)=>tex(256,256,(g,w,h)=>{g.fillStyle='#d9b98a';g.fillRect(0
 const tileTex=(rx,ry)=>tex(128,128,(g,w,h)=>{g.fillStyle='#17606e';g.fillRect(0,0,w,h);for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=`hsl(${rnd(182,192)} 55% ${rnd(30,40)}%)`;g.fillRect(x*32+1+(y%2)*16,y*32+1,30,30)}g.fillStyle='#e9b949';g.fillRect(0,0,w,10);g.fillRect(0,h-10,w,10);g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4;g.moveTo(64,64);g.ellipse(64+Math.cos(a)*16,64+Math.sin(a)*16,13,6,a,0,7)}g.fillStyle='#f6dfae';g.fill();g.fillStyle='#e9b949';g.beginPath();g.arc(64,64,9,0,7);g.fill()},rx,ry);
 const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.88,...o});
 const stone=M(0xffffff,{map:stoneTex(1,1)}),light=M(0xf0d5a4),trim=M(0xdcb67c),dark=M(0x3b2026),gold=M(0xf0bc4e,{metalness:.65,roughness:.32}),teal=M(0x1f7a80,{roughness:.5}),wood=M(0x6a432b);
-const mk=(geo,mat,x=0,y=0,z=0,p=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m};
+const mk=(geo,mat,x=0,y=0,z=0,p=scene)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!isMobile;m.receiveShadow=!isMobile;p.add(m);return m};
 const box=(w,h,d,mat,x,y,z,p)=>mk(new THREE.BoxGeometry(w,h,d),mat,x,y,z,p);
 function sbox(w,h,d,x,y,z,p){const side=(a)=>M(0xffffff,{map:stoneTex(a/6,h/6)}),sx=side(d),sz=side(w);return box(w,h,d,[sx,sx,light,light,sz,sz],x,y,z,p)}
 
@@ -423,7 +423,7 @@ function addCityArchitecture(){
   }
   // جزئیات پشت‌بام و نور گرم پنجره‌ها
   for(const st of [stages[2],stages[9],stages[11]]){
-    st.g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+    if(!isMobile)st.g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   }
 }
 addCityArchitecture();
@@ -470,7 +470,7 @@ function points(n,size,color,add=true){const g=new THREE.BufferGeometry();g.setA
   const dot=tex(64,64,c=>{const r=c.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');c.fillStyle=r;c.fillRect(0,0,64,64)});
   const p=new THREE.Points(g,new THREE.PointsMaterial({size,color,map:dot,transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));p.frustumCulled=false;scene.add(p);return p}
 const clouds=[];
-function weather(kind){const K={snow:[1200,.8,0xffffff,-4,1.2,false],rain:[1400,.45,0x9fd0ff,-34,.2,false],leaves:[260,1,0xd9752b,-2.6,3,false],petals:[320,.8,0xffc3d8,-2,2.6,false],storm:[900,.9,0xd99a5a,0,0,false],motes:[260,.45,0xffd9a0,.5,.3,true]}[kind];
+function weather(kind){const K={snow:[isMobile?360:1200,.8,0xffffff,-4,1.2,false],rain:[isMobile?420:1400,.45,0x9fd0ff,-34,.2,false],leaves:[isMobile?100:260,1,0xd9752b,-2.6,3,false],petals:[isMobile?120:320,.8,0xffc3d8,-2,2.6,false],storm:[isMobile?280:900,.9,0xd99a5a,0,0,false],motes:[isMobile?90:260,.45,0xffd9a0,.5,.3,true]}[kind];
   const p=points(K[0],K[1],K[2],K[5]),a=p.geometry.attributes.position;for(let i=0;i<K[0];i++)a.setXYZ(i,rnd(-70,70),rnd(0,34),rnd(-55,75));clouds.push({p,a,vy:K[3],sway:K[4],kind})}
 const birds=[];for(let i=0;i<7;i++){const g=new THREE.Group(),w=[-1,1].map(s=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,.3,s*1.5,0,0,0,0,-.3]),3));const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x2a1830,side:THREE.DoubleSide}));g.add(m);return m});scene.add(g);birds.push({g,w,o:rnd(0,7),r:rnd(30,62),h:rnd(22,34)})}
 const booms=[];
@@ -499,13 +499,13 @@ function events(d){
   if(d.season==='spring'||d.festival==='nowruz')weather('petals');
   leaves.forEach((m,i)=>m.color.set(d.festival==='nowruz'||(d.season==='spring'&&i%2)?0xf29ab8:{spring:0x4f9a44,summer:0x3f7d3a,autumn:0xc9642a,winter:0xc7d3e0}[d.season]));
   farmMat.color.set(d.famine?0x8a7648:d.season==='spring'?0x7fae45:d.season==='winter'?0xcfd6dc:0xe0b84e);if(d.famine)crops.forEach(c=>{c.scale.y=.45;c.rotation.z=rnd(-.8,.8)});
-  for(let i=0;i<d.guards;i++){const s=i%2?1:-1;soldier(s*(3+Math.floor(i/2)*1.9),45,0x9c2f3d)}
+  for(let i=0;i<Math.min(d.guards,isMobile?6:d.guards);i++){const s=i%2?1:-1;soldier(s*(3+Math.floor(i/2)*1.9),45,0x9c2f3d)}
   d.finished.forEach((n,i)=>goldIdol(-24-i*4.5,46,scene));
   for(let p=0;p<d.treasure;p++){const x=18+(p%4)*2.4,z=44+Math.floor(p/4)*2.6;for(let k=0;k<14;k++){const h=Math.floor(k/6);cyl(.42,.42,.16,gold,x+rnd(-.7,.7)*(1-h*.3),.1+h*.3+rnd(0,.12),z+rnd(-.7,.7)*(1-h*.3),scene,14)}}
   if(d.demon){boss=demon3d();boss.base=[0,.85,1.15,1.5][d.demon];boss.g.position.set(-9,0,d.army?58:53);boss.g.scale.setScalar(boss.base)}
   else if(d.fled){boss=demon3d();boss.g.position.set(-9,0,53);boss.base=1;boss.flee=0}
-  for(let i=0;i<d.army*4;i++){const m=demon3d([0x6d2a6a,0x8e3a2f,0x4a2f7a][i%3],true);m.g.scale.setScalar(.45);m.x=-27+(i%7)*4+(i>6?2:0)+(i>13?-1:0);m.z=63+Math.floor(i/7)*5;m.g.position.set(m.x,0,m.z);m.g.rotation.y=Math.PI;horde.push(m)}
-  for(let i=0;i<d.creditors;i++){const x=26+i*7,z=58+(i%2)*5;tent(x,z,scene,0x33333d,.9);soldier(x-3,z+2,0x33333d);const g=grp();flag(x,3,z,g,0x111111)}
+  for(let i=0;i<Math.min(d.army*4,isMobile?8:40);i++){const m=demon3d([0x6d2a6a,0x8e3a2f,0x4a2f7a][i%3],true);m.g.scale.setScalar(.45);m.x=-27+(i%7)*4+(i>6?2:0)+(i>13?-1:0);m.z=63+Math.floor(i/7)*5;m.g.position.set(m.x,0,m.z);m.g.rotation.y=Math.PI;horde.push(m)}
+  for(let i=0;i<Math.min(d.creditors,isMobile?4:d.creditors);i++){const x=26+i*7,z=58+(i%2)*5;tent(x,z,scene,0x33333d,.9);soldier(x-3,z+2,0x33333d);const g=grp();flag(x,3,z,g,0x111111)}
   if(d.bandits)for(let i=0;i<5;i++){const g=rider(0x222228,-60,62+i*3,Math.PI/2);movers.push({g,x0:-70+i*13,z:66+(i%2)*4,v:9,span:140,walk:true})}
   if(d.army||d.creditors||d.bandits)for(let i=0;i<10;i++)soldier(-14+i*3.1+(i>4?3:0),d.built>=7?42.5:36,0x20408f);
   if(d.dragon)dragon=dragon3d();
