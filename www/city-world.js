@@ -811,15 +811,15 @@ export function createLivingWorld(scene, renderer) {
     const cloth=cloths[spot.clothIndex];
     make(simpleBodyGeo,cloth,g,0,1.02,0);
     make(neckGeo,skin,g,0,1.91,0);
-    const head=make(headGeo,skin,g,0,2.16,0);
-    if(detailed) {
-      const hair=make(hairGeo,hairMat,g,0,2.32,.035);hair.scale.set(1,.66,.9);
-    }
-    make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.49,0);
-    if(detailed)for(const side of[-1,1]) {
-      make(eyeGeo,faceDark,g,side*.11,2.18,-.295);
-      const brow=make(browGeo,hairMat,g,side*.11,2.23,-.29);brow.rotation.z=-side*.08;
-    }
+    const face=createExpressiveFace(g,{
+      front:-1,quality:detailed?'hero':isMobile?'medium':'high',
+      skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][(spot.district*6+spot.clothIndex)%4],
+      hairTone:[0x211711,0x30231c,0x493326][spot.clothIndex%3],
+      seed:spot.phase,beard:spot.district===1?'short':spot.clothIndex%3===0?'moustache':'none'
+    });
+    face.group.position.set(0,2.16,0);
+    const head=face.group;
+    make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.52,0);
     const apron=make(sashGeo,goldTrim,g,.08,1.1,-.34);apron.scale.set(.7,.92,.16);apron.rotation.z=-.12;
     const arms=[];
     for(const side of[-1,1]) {
@@ -828,7 +828,7 @@ export function createLivingWorld(scene, renderer) {
       make(handGeo,skin,pivot,0,-.72,-.015);
       arms.push(pivot);
     }
-    vendors.push({g,head,arms,phase:spot.phase,stallZ:spot.z,detailed});
+    vendors.push({g,head,face,arms,phase:spot.phase,stallZ:spot.z,detailed});
   }
   // Mobile gets a fuller but still geometry-shared crowd; citizens now walk at human pace.
   const crowdCount=Math.floor((isMobile?56:44)*quality);
@@ -854,20 +854,19 @@ export function createLivingWorld(scene, renderer) {
     if(!spawned)crowdSpawnFailures++;
     g.visible=spawned;
     g.position.set(Math.cos(angle)*routeRadius,0,Math.sin(angle)*routeRadius);
-    const arms=[],legs=[];let head=null;
+    const arms=[],legs=[];
+    const face=createExpressiveFace(g,{
+      front:-1,quality:i<detailedCount?'high':'low',
+      skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][i%4],
+      hairTone:[0x211711,0x30231c,0x493326,0x59402e][i%4],
+      seed:i+2,beard:i%5===0?'full':i%3===0?'moustache':'none'
+    });
+    face.group.position.set(0,i<detailedCount?2.13:2.12,0);
+    const head=face.group;
     if(i<detailedCount){
       make(robeGeo,cloth,g,0,0,0);
       make(hemGeo,goldTrim,g,0,.09,0).rotation.x=Math.PI/2;
       make(neckGeo,skin,g,0,1.94,0);
-      head=make(headGeo,skin,g,0,2.13,0);
-      const hair=make(hairGeo,hairMat,g,0,2.31,.07);hair.scale.set(1,.66,.9);
-      make(noseGeo,skin,g,0,2.1,-.32).rotation.x=-Math.PI/2;
-      for(const side of [-1,1]){
-        make(eyeGeo,faceDark,g,side*.11,2.16,-.295);
-        make(browGeo,hairMat,g,side*.11,2.205,-.29);
-        const ear=make(earGeo,skin,g,side*.33,2.12,0);ear.scale.set(.7,1.05,.72);
-      }
-      if(i%3===0)make(beardGeo,hairMat,g,0,1.91,-.22).scale.set(.8,.7,.65);
       make(beltGeo,beltMat,g,0,1.16,0).rotation.x=Math.PI/2;
       if(i%2===0){const sash=make(sashGeo,goldTrim,g,.12,1.12,.02);sash.rotation.z=-.42}
       if(i%4===1)make(hatGeo,i%2?goldTrim:cloths[(i+2)%cloths.length],g,0,2.47,0);
@@ -882,8 +881,7 @@ export function createLivingWorld(scene, renderer) {
         legs.push(legPivot);
       }
     } else {
-      const body=make(simpleBodyGeo,cloth,g,0,1.15,0);
-      head=make(simpleHeadGeo,skin,g,0,2.12,0);
+      make(simpleBodyGeo,cloth,g,0,1.15,0);
       make(simpleHatGeo,i%3===0?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
       for(const side of [-1,1]){
         const arm=make(simpleArmGeo,cloth,g,side*.52,1.32,0);arm.rotation.z=side*.25;arms.push(arm);
@@ -939,6 +937,7 @@ export function createLivingWorld(scene, renderer) {
       for(let i=0;i<rippleN;i++) p.setY(i,.25+Math.sin(time*2.1+ripplePhase[i])*.055);
       p.needsUpdate=true;
       for(const vendor of vendors) {
+        vendor.face.update(time,0);
         const wave=Math.sin(time*1.65+vendor.phase),offer=Math.sin(time*2.15+vendor.phase*.7);
         vendor.arms[0].rotation.x=-.14+wave*.2;
         vendor.arms[1].rotation.x=.12+offer*.24;
@@ -988,6 +987,7 @@ export function createLivingWorld(scene, renderer) {
         c.arms[0].rotation.x=gait*(c.detailed?.3:.35); c.arms[1].rotation.x=-gait*(c.detailed?.3:.35);
         c.legs[0].rotation.x=-gait*(c.detailed?.34:.42); c.legs[1].rotation.x=gait*(c.detailed?.34:.42);
         c.g.position.y=Math.abs(gait)*.025;
+        c.face.update(time,0);
         if(c.head)c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
       }
       for(const cloud of clouds) {
@@ -1015,6 +1015,8 @@ export function createLivingWorld(scene, renderer) {
   const diagnostics={
     crowdCount:citizens.length,
     detailedCrowdCount:detailedCount,
+    faceCount:citizens.length+vendors.length,
+    facialFeatureMeshCount:citizens.reduce((sum,c)=>sum+c.face.featureCount,0)+vendors.reduce((sum,v)=>sum+v.face.featureCount,0),
     vendorCount:vendors.length,
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
     detailedVendorCount:vendors.filter(v=>v.detailed).length,

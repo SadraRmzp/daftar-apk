@@ -98,6 +98,7 @@ document.addEventListener('error',e=>{if(e.target?.tagName==='SCRIPT')report('ب
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { createLivingWorld, createExpressiveFace } from './city-world.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -950,8 +951,7 @@ async function startLivingWorld(){
   livingWorldStarted=true;
   // موبایل هم لایهٔ شهر زنده را با بودجهٔ هندسی پایین‌تر اجرا می‌کند؛ بارگذاری پس از نمایش صحنهٔ اصلی است.
   try{
-    const module=await import('./city-world.js');
-    livingWorld=module.createLivingWorld(scene,renderer);
+    livingWorld=createLivingWorld(scene,renderer);
   }catch(error){
     console.error('Living-city layer failed to load:',error);
     try{parent.postMessage({type:'city-layer-error',message:String(error?.message||error).slice(0,180)},'*')}catch{}
