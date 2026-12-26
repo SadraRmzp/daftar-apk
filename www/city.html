@@ -1070,12 +1070,20 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   const shoulder=mk(new THREE.BoxGeometry(.72,.18,.48),linenMat,0,1.48,-.04,rig);shoulder.rotation.z=.04;
   avatar.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=!isMobile}});
   scene.add(avatar);
-  walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar,rig,arms,legs};
+  walk={x:-28,z:-18,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0,avatar,rig,arms,legs};
   camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=(x,z)=>Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x+.48>b[0]&&x-.48<b[1]&&z+.48>b[2]&&z-.48<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2;
-  if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
+  const moveAxis=(amount,axis)=>{
+    const steps=Math.max(1,Math.ceil(Math.abs(amount)/.18)),step=amount/steps;
+    for(let i=0;i<steps;i++){
+      const nx=axis==='x'?w.x+step:w.x,nz=axis==='z'?w.z+step:w.z;
+      if(!can(nx,nz))break;
+      if(axis==='x')w.x=nx;else w.z=nz;
+    }
+  };
+  moveAxis(dx,'x');moveAxis(dz,'z');w.y=floorY(w.x,w.z);
   w.avatar.position.set(w.x,w.y,w.z); w.avatar.rotation.y=w.yaw+Math.PI;
   const travel=Math.hypot(dx,dz); w.n+=travel*2.2;
   const gait=Math.sin(w.n), bob=Math.sin(w.n*2)*.035;

@@ -23,4 +23,7 @@ require("pedestrianBlocked(px+ox,pz+oz,.42)" in city,
 require("addPedestrianObstacle" in city and "pedestrianObstacles.forEach" in city, "player collision must include registered structures")
 require("x+.48>b[0]&&x-.48<b[1]" in city and "z+.48>b[2]&&z-.48<b[3]" in city,
         "avatar collision must account for body radius on both axes")
+require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
+require("Math.ceil(Math.abs(amount)/.18)" in city and "moveAxis(dx,'x');moveAxis(dz,'z')" in city,
+        "avatar movement must use small swept collision steps to prevent tunnelling")
 print("City integrity checks passed: 18 named shops, stocked displays, relocated market, pedestrian avoidance and avatar collision.")
