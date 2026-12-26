@@ -56,6 +56,7 @@ jobs:
           PY
           for f in /tmp/inline-*.js /tmp/inline-*.mjs; do [ -f "$f" ] && node --check "$f"; done
           node --check www/city-world.js
+          node --check www/kingdom.js
       - name: City integrity regression checks
         run: python scripts/check_city_integrity.py
       - name: City runtime smoke tests

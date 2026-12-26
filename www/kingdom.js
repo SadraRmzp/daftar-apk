@@ -178,7 +178,8 @@ function sceneData(){if(cityPreview)return previewData(cityPreview);const d=city
   return{...s,night:sky()==='night',dusk:sky()==='dusk'||sky()==='dawn',lines:dabirLines(d)}}
 function sendCity(){cityWin()?.postMessage({type:'city',...sceneData()},'*')}
 addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return;const m=e.data;
-  if(m.type==='ready')sendCity();\n  else if(m.type==='city-layer-error'){const detail=String(m.message||'خطای نامشخص').slice(0,120);toast('بخش شهر بارگذاری نشد: '+detail)}
+  if(m.type==='ready')sendCity();
+  else if(m.type==='city-layer-error'){const detail=String(m.message||'خطای نامشخص').slice(0,120);toast('بخش شهر بارگذاری نشد: '+detail)}
   else if(m.type==='close')closeCity();
   else if(cityPreview){return}
   else if(m.type==='shown'){if(state.city&&!demo){const b=cityData().built;if(state.city.seen!==b){state.city.seen=b;save()}}}
