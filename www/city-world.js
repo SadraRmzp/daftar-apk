@@ -403,21 +403,48 @@ export function createLivingWorld(scene, renderer) {
   const fountainCrown=dome(inn,0,0,1.5,.9,turquoise); fountainCrown.position.y=4.35;
 
   // Citizens are simple rigged silhouettes with cloth, headwear, gait and purposeful routes.
-  const skin=mat(0x9b694c), cloths=[mat(0x8e3540),mat(0x315d73),mat(0x9a743b),mat(0x42664d),mat(0xddd0b0)];
+  const skin=mat(0x9b694c), hairMat=mat(0x30231c), faceDark=mat(0x211a16);
+  const clothTexture=(()=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#b9aa91';ctx.fillRect(0,0,128,128);
+    for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){ctx.fillStyle=((x*13+y*19)%7)>3?'rgba(255,255,255,.12)':'rgba(25,20,16,.10)';ctx.fillRect(x,y,2,2)}
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1.5);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+  })();
+  const clothColors=[0x8e3540,0x315d73,0x9a743b,0x42664d,0xddd0b0];
+  const cloths=clothColors.map(color=>mat(color,.92,{map:clothTexture}));
+  const robeGeo=(()=>{
+    const seg=20,rows=9,pos=[],uv=[],idx=[];
+    for(let j=0;j<rows;j++){const t=j/(rows-1),y=t*1.8,base=.2+.23*Math.pow(1-t,1.15);
+      for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,fold=Math.sin(a*7)*.014*(1-t*.7)+Math.sin(a*3)*.006;const rr=base+fold+Math.sin(a*9)*.018*Math.pow(1-t,5);pos.push(Math.cos(a)*rr,y,Math.sin(a)*rr);uv.push(i/seg,t)}}
+    for(let j=0;j<rows-1;j++)for(let i=0;i<seg;i++){const a=j*seg+i,b=j*seg+(i+1)%seg,c=(j+1)*seg+i,d=(j+1)*seg+(i+1)%seg;idx.push(a,c,b,b,c,d)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+  })();
+  const headGeo=new THREE.SphereGeometry(.34,12,10), eyeGeo=new THREE.SphereGeometry(.035,8,6);
+  const noseGeo=new THREE.ConeGeometry(.055,.15,7), hairGeo=new THREE.SphereGeometry(.35,10,8);
+  const beardGeo=new THREE.SphereGeometry(.19,9,7), sashGeo=new THREE.BoxGeometry(.13,1.25,.48);
+  const hatGeo=new THREE.CylinderGeometry(.27,.4,.18,8), armGeo=new THREE.CapsuleGeometry(.13,.62,3,6), legGeo=new THREE.CapsuleGeometry(.16,.62,3,6);
   const crowdCount=Math.floor(38*quality);
   for(let i=0;i<crowdCount;i++) {
     const g=new THREE.Group(); root.add(g);
-    const route=i%4, radius=18+(i%7)*3, angle=r()*Math.PI*2;
-    const body=make(new THREE.CapsuleGeometry(.43,.85,4,8),cloths[i%cloths.length],g,0,1.15,0);
-    const head=make(new THREE.SphereGeometry(.34,10,8),skin,g,0,2.12,0);
-    const hat=make(new THREE.CylinderGeometry(.27,.4,.18,8),i%3===0?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
+    const route=i%4, radius=18+(i%7)*3, angle=r()*Math.PI*2, cloth=cloths[i%cloths.length];
+    const body=make(robeGeo,cloth,g,0,.28,0);
+    const head=make(headGeo,skin,g,0,2.12,0);
+    const hair=make(hairGeo,hairMat,g,0,2.31,.07);hair.scale.set(1,.65,.9);
+    make(noseGeo,skin,g,0,2.1,-.32).rotation.x=Math.PI/2;
+    for(const side of [-1,1]){
+      make(eyeGeo,faceDark,g,side*.11,2.16,-.295);
+      const brow=make(new THREE.BoxGeometry(.085,.02,.025),hairMat,g,side*.11,2.205,-.29);
+      if(i%4===0)make(beardGeo,hairMat,g,0,1.91,-.22).scale.set(.8,.7,.65);
+    }
+    if(i%3===0)make(hatGeo,i%2?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
+    if(i%2===0){const sash=make(sashGeo,mat(0x8e3540,.85),g,.12,1.15,.02);sash.rotation.z=-.42}
     const arms=[],legs=[];
     for(const side of [-1,1]) {
-      const arm=make(new THREE.CapsuleGeometry(.13,.62,3,6),cloths[i%cloths.length],g,side*.52,1.32,0); arm.rotation.z=side*.25; arms.push(arm);
-      const leg=make(new THREE.CapsuleGeometry(.16,.62,3,6),wood,g,side*.2,.48,0); legs.push(leg);
+      const arm=make(armGeo,cloth,g,side*.52,1.32,0); arm.rotation.z=side*.25; arms.push(arm);
+      const leg=make(legGeo,wood,g,side*.2,.48,0); legs.push(leg);
     }
     const routeRadius=route===0?radius:route===1?38:route===2?58:76;
-    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,body,head,hat});
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,body,head,hat:null});
   }
 
   // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.

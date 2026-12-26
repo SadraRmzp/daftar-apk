@@ -200,14 +200,65 @@ function flag(x,y,z,p,c){mk(new THREE.CylinderGeometry(.08,.1,5,6),gold,x,y+2.5,
 // Reuse NPC geometry and palette materials: avoid per-character GPU allocations.
 const npcMatCache=new Map();
 const npcMat=(color,options={})=>{const key=String(color)+'|'+JSON.stringify(options);let m=npcMatCache.get(key);if(!m){m=M(color,options);npcMatCache.set(key,m)}return m};
+// A shared woven-cloth map and a shaped robe replace the featureless cone silhouette.
+const npcFabricTexture=(()=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#b9aa91';ctx.fillRect(0,0,128,128);
+  for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){
+    const v=((x*17+y*31)%11)-5;
+    ctx.fillStyle=v>0?'rgba(255,244,220,.15)':'rgba(42,30,22,.12)';
+    ctx.fillRect(x,y,2,2);
+  }
+  for(let i=0;i<420;i++){
+    const x=(i*47)%128,y=(i*73)%128;
+    ctx.strokeStyle=i%2?'rgba(255,255,255,.09)':'rgba(35,25,18,.08)';
+    ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+2,y+3);ctx.stroke();
+  }
+  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1.5);
+  t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;
+})();
+const npcFabricCache=new Map();
+const npcFabricMat=color=>{
+  const key=String(color);let m=npcFabricCache.get(key);
+  if(!m){m=new THREE.MeshStandardMaterial({color,map:npcFabricTexture,roughness:.93,metalness:0});npcFabricCache.set(key,m)}
+  return m;
+};
+function createNpcRobeGeometry(){
+  const segments=24,rings=10,vertices=[],uv=[],indices=[];
+  for(let j=0;j<rings;j++){
+    const t=j/(rings-1),y=t*1.35,base=.17+.27*Math.pow(1-t,1.18);
+    for(let i=0;i<segments;i++){
+      const a=i/segments*Math.PI*2;
+      const folds=Math.sin(a*7+.35)*.012*(.25+.75*(1-t))+Math.sin(a*3)*.006;
+      const hem=Math.sin(a*9)*.018*Math.pow(1-t,5);
+      const radius=base+folds+hem;
+      vertices.push(Math.cos(a)*radius,y,Math.sin(a)*radius);
+      uv.push(i/segments,t);
+    }
+  }
+  for(let j=0;j<rings-1;j++)for(let i=0;i<segments;i++){
+    const a=j*segments+i,b=j*segments+(i+1)%segments,c=(j+1)*segments+i,d=(j+1)*segments+(i+1)%segments;
+    indices.push(a,c,b,b,c,d);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
 const npcGeo={
-  robe:new THREE.ConeGeometry(.42,1.35,10),
-  head:new THREE.SphereGeometry(.24,12,10),
-  neck:new THREE.CylinderGeometry(.105,.12,.18,8),
-  hair:new THREE.SphereGeometry(.245,10,8),
-  nose:new THREE.ConeGeometry(.045,.12,6),
-  belt:new THREE.TorusGeometry(.29,.055,6,12),
-  cap:new THREE.CylinderGeometry(.24,.3,.16,8),
+  robe:createNpcRobeGeometry(),
+  head:new THREE.SphereGeometry(.24,16,12),
+  neck:new THREE.CylinderGeometry(.105,.12,.18,10),
+  hair:new THREE.SphereGeometry(.245,12,10),
+  nose:new THREE.ConeGeometry(.045,.12,8),
+  eye:new THREE.SphereGeometry(.031,8,6),
+  brow:new THREE.BoxGeometry(.085,.022,.025),
+  ear:new THREE.SphereGeometry(.055,8,6),
+  beard:new THREE.SphereGeometry(.15,10,8),
+  hem:new THREE.TorusGeometry(.34,.018,5,24),
+  belt:new THREE.TorusGeometry(.29,.055,8,20),
+  cap:new THREE.CylinderGeometry(.24,.3,.16,10),
   sash:new THREE.BoxGeometry(.14,.92,.46),
   bag:new THREE.BoxGeometry(.34,.38,.2),
   arm:new THREE.CapsuleGeometry(.105,.48,4,8),
@@ -217,12 +268,20 @@ const npcGeo={
 };
 function person(x,z,c,rx,rz,y=0,p=scene,attire=false){
   const g=new THREE.Group();p.add(g);
-  const robe=npcMat(c,{roughness:.82}),skin=npcMat(0xc98e65);
-  mk(npcGeo.robe,robe,0,.68,0,g);
+  const robe=npcFabricMat(c),skin=npcMat(0xc98e65),hairMat=npcMat(0x33251d);
+  mk(npcGeo.robe,robe,0,0,0,g);
+  mk(npcGeo.hem,npcMat(0x9a784e),0,.085,0,g).rotation.x=Math.PI/2;
   mk(npcGeo.neck,skin,0,1.39,0,g);
   mk(npcGeo.head,skin,0,1.55,0,g);
-  const hair=mk(npcGeo.hair,npcMat(0x33251d),0,1.68,-.055,g);hair.scale.set(.98,.68,.9);
+  const hair=mk(npcGeo.hair,hairMat,0,1.68,-.055,g);hair.scale.set(.98,.68,.9);
   mk(npcGeo.nose,skin,0,1.53,.235,g).rotation.x=-Math.PI/2;
+  // Eyes, brows and ears give the face readable features even at normal gameplay distance.
+  for(const side of [-1,1]){
+    mk(npcGeo.eye,npcMat(0x241a15),side*.082,1.59,-.207,g);
+    mk(npcGeo.brow,hairMat,side*.082,1.635,-.207,g);
+    const ear=mk(npcGeo.ear,skin,side*.235,1.55,0,g);ear.scale.set(.72,1.1,.72);
+  }
+  if(people.length%3===0){const beard=mk(npcGeo.beard,hairMat,0,1.39,-.13,g);beard.scale.set(.78,.72,.68)}
   mk(npcGeo.belt,gold,0,1.2,0,g).rotation.x=Math.PI/2;
   if(attire){
     mk(npcGeo.cap,npcMat(0xc69b59),0,1.78,0,g);
