@@ -12,7 +12,8 @@ require(world.count("{name:'") == 18, "expected 18 named city-world shops")
 require("shopLabel(shopCatalog[district*6+i].name)" in world, "every city-world shop must display its Persian name")
 require("addShopStock(quarter,x,z,shopCatalog[district*6+i].kind)" in world, "every city-world shop must display trade-specific stock")
 require("const isCrowdBlocked=" in world and "if(isCrowdBlocked(x,z))" in world, "city citizens must avoid registered obstacles")
-require("g.position.set(-28,0,-30)" in city, "public market must be inside city walls but outside palace court")
+require("stage([-28,-30],g=>" in city and "g.position.set(-28,0,-30)" in city,
+        "public market and its construction marker must be inside city walls but outside palace court")
 require("addPedestrianObstacle(-28+x,-30+z,2.75,2.45,6)" in city,
         "market stall collision bounds must use relocated world coordinates")
 for name in ("نان سنگک", "پارچه و دیبا", "زرگری", "سفال و کوزه", "ادویه‌فروشی", "میوه و خشکبار"):
