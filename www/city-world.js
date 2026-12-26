@@ -348,7 +348,7 @@ export function createLivingWorld(scene, renderer) {
   const shopNames=['نان سنگک','پارچه و دیبا','زرگری','سفال و کوزه','ادویه‌فروشی','میوه و خشکبار',
     'کتاب و کتیبه','آهنگری','فرش ایرانی','چرم و کفش','عطاری','ظروف مسی',
     'غله و حبوبات','ابریشم','نجاری','شیرینی‌پزی','عطر و روغن','ابزار کشاورزی'];
-  const bazaarCenters=[[-57,-18,-.34],[53,12,.48],[-4,-68,.08]];
+  const bazaarCenters=[[-57,-18,-.34],[53,12,.48],[-4,-65,.08]];
   const awningColors=[0x9c3542,0x236b70,0xd19a42,0x314d83];
   function shopLabel(name) {
     const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=128;
