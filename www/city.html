@@ -84,6 +84,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+import {createLivingWorld} from './city-world.js';
 
 const $=s=>document.querySelector(s), V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -529,10 +530,12 @@ function snapshot(){const p=camera.position.clone(),q=controls.target.clone();ca
   camera.position.copy(p);camera.lookAt(q);parent.postMessage({type:'shot',img:c.toDataURL('image/jpeg',.72)},'*')}
 
 light_(0);
+// لایهٔ مستقل شهر زنده: محله‌ها، کاروانسرا، آبراه، باغ‌ها و جمعیت متحرک.
+const livingWorld=createLivingWorld(scene,renderer);
 const clock=new THREE.Clock();let fwT=0,slow=0,seen=0,ratio=renderer.getPixelRatio(),simTime=0;
 // گوشی ضعیف: اگر فریم‌ها کند شد، وضوح پله‌پله کم می‌شود
 function adapt(raw){if(raw>.5)return;slow+=raw;if(++seen<60)return;if(slow/seen>1/30&&ratio>1){ratio=Math.max(1,ratio-.25);renderer.setPixelRatio(ratio);composer.setPixelRatio(ratio)}seen=slow=0}
-const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clock.getDelta(),dt=Math.min(raw,.05),t=(simTime+=dt);adapt(raw);skyU.time.value=t;
+const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clock.getDelta(),dt=Math.min(raw,.05),t=(simTime+=dt);adapt(raw);skyU.time.value=t;livingWorld.update(t,dt,nightT);
   for(let i=anim.length;i--;){const a=anim[i];a.t+=dt*1.3;if(a.t<0)continue;a.o.visible=true;const k=Math.min(a.t,1),e=k<.72?(k/.72)**2:1-Math.sin((k-.72)/.28*Math.PI)*.012;a.o.position.y=a.y+40*(1-e);const pop=1+.055*Math.sin(Math.min(1,k)*Math.PI);a.o.scale.copy(a.scale).multiplyScalar(.82+.18*e*pop);if(k>=1){a.o.position.y=a.y;a.o.scale.copy(a.scale);anim.splice(i,1)}}
   if(intro>=0)life+=dt;
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
