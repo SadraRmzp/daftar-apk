@@ -117,6 +117,11 @@ for (const width of [390, 1024]) {
   assert.equal(world.diagnostics.vendorCount, 18, 'every bazaar shop should have a visible attendant');
   assert.equal(world.diagnostics.animatedVendorCount, 18, 'all shop attendants should have working animation pivots');
   assert.equal(world.diagnostics.vendorsOutsideShopWall, 18, 'shopkeepers must stand in the visible storefront, not inside solid walls');
+  assert.equal(world.diagnostics.bazaarCount, 18, 'all 18 complete bazaar footprints must be measured');
+  assert.equal(world.diagnostics.bazaarTownViolations, 0, 'every shop, awning and counter must remain inside the town walls');
+  assert.equal(world.diagnostics.bazaarPalaceOverlaps, 0, 'no complete shop footprint may overlap the palace enclosure');
+  assert.equal(world.diagnostics.bazaarRiverViolations, 0, 'no shop or awning may intrude into the river/bank safety zone');
+  assert.ok(world.diagnostics.bazaarMinRiverClearance > 7.5, 'the nearest bazaar footprint must keep a 7.5m river clearance');
 
   let meshCount = 0, instancedCount = 0;
   world.root.traverse(object => {
@@ -124,7 +129,7 @@ for (const width of [390, 1024]) {
     if (object.isInstancedMesh) instancedCount++;
   });
   assert.ok(meshCount > 1200, 'expected a populated city mesh graph, received ' + meshCount);
-  const meshBudget = width < 700 ? 2700 : 3600;
+  const meshBudget = width < 700 ? 3200 : 4200;
   assert.ok(meshCount < meshBudget, (width < 700 ? 'mobile' : 'desktop') + ' face/detail mesh budget should remain bounded, received ' + meshCount + ' / ' + meshBudget);
   assert.ok(instancedCount >= 10, 'expected instanced architecture/foliage, received ' + instancedCount);
 

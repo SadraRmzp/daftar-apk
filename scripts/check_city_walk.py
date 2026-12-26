@@ -35,15 +35,15 @@ obstacles = []
 def rect(cx, cz, hx, hz, label):
     obstacles.append((cx-hx, cx+hx, cz-hz, cz+hz, label))
 
-for cx, cz, rotation, scale in [(-30,-35.5,0,1), (30,-35.5,0,1), (33.5,0,.0,.68)]:
+for cx, cz, rotation, scale in [(-34,-23,0,.56), (34,-23,0,.56), (34,0,0,.56)]:
     c, s = math.cos(rotation), math.sin(rotation)
     for i in range(6):
-        lx = (i % 3 - 1) * 9
+        lx = (i % 3 - 1) * 12
         lz = (i // 3 - .5) * 17 + 1.1
         wx = cx + (lx*c + lz*s) * scale
         wz = cz + (-lx*s + lz*c) * scale
-        hx = (abs(c)*3.3 + abs(s)*4.0) * scale + .55
-        hz = (abs(s)*3.3 + abs(c)*4.0) * scale + .55
+        hx = (abs(c)*3.45 + abs(s)*5.2) * scale + .3
+        hz = (abs(s)*3.45 + abs(c)*5.2) * scale + .3
         rect(wx, wz, hx, hz, "bazaar")
 
 # Well and the four residential buildings around the eastern garden.
@@ -94,7 +94,7 @@ def key(x, z):
 def pos(k):
     return (xmin+k[0]*step, zmin+k[1]*step)
 
-start = (-28, -18)
+start = (-20, -24)
 start_key = key(*start)
 require(clear(*start, 0), "player spawn should not be inside an obstacle")
 queue = deque([start_key])
@@ -118,9 +118,9 @@ while queue:
         queue.append(nxt)
 
 targets = {
-    "western market aisle": (-34.5,-35.5),
-    "eastern market aisle": (25.5,-35.5),
-    "third bazaar aisle": (30.5,1.0),
+    "western market aisle": (-34,-22.5),
+    "eastern market aisle": (34,-22.5),
+    "third bazaar aisle": (34,.75),
     "raised central plaza via ramp": (0,0),
     "western residential quarter": (-35,25),
     "Sasanian iwan": (58,43),

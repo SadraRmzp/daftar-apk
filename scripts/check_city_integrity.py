@@ -16,10 +16,14 @@ require("crowdPathBlocked(oldX,oldZ,x,z)" in world, "living citizens must use sw
 require("const isCrowdBlocked=" in world, "city citizens must avoid registered obstacles")
 require("stage([-34,-14],g=>" in city and "بازار شهر" in city,
         "public market entrance must be placed in the town, outside the palace enclosure")
-require("const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]]" in world,
-        "all 18 shops must be placed inside the walled town in three districts")
-require("const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;" in world,
-        "bazaar stalls must leave pedestrian aisles between rows")
+require("const bazaarCenters=[[-34,-23,0,.56],[34,-23,0,.56],[34,0,0,.56]]" in world,
+        "all 18 shops must use the relocated side-market districts")
+require("const x=(i%3-1)*12, z=(Math.floor(i/3)-.5)*17;" in world,
+        "bazaar stalls must leave walkable pedestrian aisles")
+require("bazaarPalaceOverlaps" in world and "bazaarRiverViolations" in world and "bazaarMinRiverClearance" in world,
+        "runtime must measure complete market footprints against the palace and river")
+require("applyCinematicPbr" in world and "assets/pbr/" in world,
+        "cinematic PBR asset maps must be loaded by the actual city materials")
 require("vendorSpots.push({quarter,x,z,district" in world and "const vendors=[]" in world,
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
@@ -65,18 +69,37 @@ require("if(Math.abs(movedX-dx)>.025)w.vx=0" in city and "if(Math.abs(movedZ-dz)
         "blocked player movement must not accumulate inertia against walls")
 # Verify the full rotated/scaled footprints of all 18 stalls fit inside the town wall.
 import math
-centers = [(-30,-35.5,0,1),(30,-35.5,0,1),(33.5,0,0,.68)]
+centers = [(-34,-23,0,.56),(34,-23,0,.56),(34,0,0,.56)]
 for cx,cz,rotation,scale in centers:
     c,s = math.cos(rotation),math.sin(rotation)
     for i in range(6):
-        lx=(i%3-1)*9
+        lx=(i%3-1)*12
         lz=(i//3-.5)*17+1.1
         wx=cx+(lx*c+lz*s)*scale
         wz=cz+(-lx*s+lz*c)*scale
-        hx=(abs(c)*3.3+abs(s)*4.0)*scale
-        hz=(abs(s)*3.3+abs(c)*4.0)*scale
+        hx=(abs(c)*3.45+abs(s)*5.2)*scale+.3
+        hz=(abs(s)*3.45+abs(c)*5.2)*scale+.3
         require(wx-hx >= -46 and wx+hx <= 46 and wz-hz >= -50 and wz+hz <= 40,
                 "a bazaar stall is outside the city wall")
         overlaps_palace = wx+hx > -23.5 and wx-hx < 23.5 and wz+hz > -21.5 and wz-hz < 13.5
         require(not overlaps_palace, "a bazaar stall overlaps the palace enclosure")
-print("City integrity checks passed: 18 named/stocked shops inside the walls, clear market aisles, palace separation, swept crowd collision and avatar collision.")
+
+# Sample the canal centerline and measure clearance from the complete shop/awning/counter AABB.
+river_controls = [(-118,-52),(-76,-42),(-36,-54),(8,-39),(50,-48),(110,-28)]
+river_points = []
+for p1,p2 in zip(river_controls,river_controls[1:]):
+    for k in range(41):
+        t=k/40
+        river_points.append((p1[0]+(p2[0]-p1[0])*t,p1[1]+(p2[1]-p1[1])*t))
+for cx,cz,rotation,scale in centers:
+    c,s=math.cos(rotation),math.sin(rotation)
+    for i in range(6):
+        lx=(i%3-1)*12
+        lz=(i//3-.5)*17+1.1
+        wx=cx+(lx*c+lz*s)*scale
+        wz=cz+(-lx*s+lz*c)*scale
+        hx=(abs(c)*3.45+abs(s)*5.2)*scale+.3
+        hz=(abs(s)*3.45+abs(c)*5.2)*scale+.3
+        clearance=min(math.hypot(max(abs(px-wx)-hx,0),max(abs(pz-wz)-hz,0)) for px,pz in river_points)
+        require(clearance > 7.5, "a bazaar stall or awning enters the river/bank safety buffer")
+print("City integrity checks passed: 18 stocked markets inside the walls, palace and river buffers, safe aisles, swept crowd collision and avatar collision.")
