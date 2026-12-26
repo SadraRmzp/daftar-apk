@@ -788,6 +788,20 @@ const renderFrame=(now=performance.now())=>{if(document.hidden){lastFrameAt=now;
   if(film)filmStep(dt);if(walk)walkStep(dt);else if(!film)controls.update(dt);if(chest.visible){chest.position.y=Math.abs(Math.sin(t*3))*.5;chestGlow.intensity=20+Math.sin(t*5)*8}
   lamps.forEach((m,i)=>{m.material.emissiveIntensity=(nightT*.9)+nightT*(.12+.1*Math.sin(t*2.4+i*.7))});if(composer)composer.render();else renderer.render(scene,camera);if($('#load'))$('#load').remove();adapt(performance.now()-frameStart)};
 renderer.setAnimationLoop(renderFrame);
+// WebGL diagnostics and recovery: let Three.js restore GPU resources, then resume the loop.
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  renderer.setAnimationLoop(null);
+  const load=$('#load');
+  if(load){load.textContent='اتصال گرافیکی موقتاً قطع شد؛ در حال بازیابی…';load.style.display='block'}
+  parent.postMessage({type:'webgl-context-lost'},'*');
+});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  clock.getDelta();
+  renderer.setAnimationLoop(renderFrame);
+  const load=$('#load');if(load)load.remove();
+  parent.postMessage({type:'webgl-context-restored'},'*');
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clock.getDelta();}else{clock.getDelta();}});
 /* غنیمت‌ها */
 const shown=new Set();
