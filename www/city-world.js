@@ -93,7 +93,7 @@ function faceMaterial(kind,color=0xffffff){
 
 /** Shared, animated high-detail face rig. Front is +Z unless front:-1 is supplied. */
 export function createExpressiveFace(parent,options={}){
-  const a=getFaceResources(),q=options.quality||'high',low=q==='low';
+  const a=getFaceResources(),q=options.quality||'high',low=q==='low',mid=q==='medium';
   const skin=faceMaterial('skin',options.skinTone??0x9b694c);
   const skinLight=faceMaterial('skinLight',options.skinLight??0xc28b6b);
   const skinShade=faceMaterial('skinShade',options.skinShade??0x754b3a);
@@ -112,7 +112,7 @@ export function createExpressiveFace(parent,options={}){
   const head=add(a.geo.head,skin,0,0,0,.91,1.13,.86);
   add(a.geo.jaw,skinLight,0,-.17,.075,.92,.58,.72);
   for(const side of[-1,1])add(a.geo.cheek,skinLight,side*.18,-.035,.205,1.08,.76,.53);
-  if(!low)for(const side of[-1,1]){
+  if(!low&&!mid)for(const side of[-1,1]){
     add(a.geo.ear,skin,side*.278,.005,0,.48,.92,.55);
     add(a.geo.earInner,skinShade,side*.303,.004,.034,.42,.8,.35);
   }
@@ -135,15 +135,15 @@ export function createExpressiveFace(parent,options={}){
 
   const bridge=add(a.geo.noseBridge,skin,0,-.018,.255,.95,1,.95);bridge.rotation.x=-.06;
   add(a.geo.noseTip,skinLight,0,-.105,.304,.9,.68,.8);
-  if(!low)for(const side of[-1,1])add(a.geo.nostril,skinShade,side*.034,-.132,.318,.9,.48,.45);
+  if(!low&&!mid)for(const side of[-1,1])add(a.geo.nostril,skinShade,side*.034,-.132,.318,.9,.48,.45);
   const mouth=add(a.geo.mouth,mouthDark,0,-.19,.254,1.0,.2,.26);
-  if(!low){
+  if(!low&&!mid){
     const upper=add(a.geo.lip,lip,0,-.177,.277,1,.72,.6);upper.rotation.z=Math.PI/2;
     const lower=add(a.geo.lip,lip,0,-.207,.276,1,.72,.6);lower.rotation.z=Math.PI/2;
   }
 
   add(a.geo.hairCap,hair,0,.055,-.012,1,.98,.98);
-  const curlCount=q==='hero'?26:low?8:16;
+  const curlCount=q==='hero'?26:low?8:mid?10:16;
   const curls=new THREE.InstancedMesh(a.geo.curl,hairHi,curlCount);
   const dummy=new THREE.Object3D();
   for(let i=0;i<curlCount;i++){
@@ -855,15 +855,15 @@ export function createLivingWorld(scene, renderer) {
     g.visible=spawned;
     g.position.set(Math.cos(angle)*routeRadius,0,Math.sin(angle)*routeRadius);
     const arms=[],legs=[];
-    const face=createExpressiveFace(g,{
-      front:-1,quality:i<detailedCount?'high':'low',
-      skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][i%4],
-      hairTone:[0x211711,0x30231c,0x493326,0x59402e][i%4],
-      seed:i+2,beard:i%5===0?'full':i%3===0?'moustache':'none'
-    });
-    face.group.position.set(0,i<detailedCount?2.13:2.12,0);
-    const head=face.group;
+    let face=null,head=null;
     if(i<detailedCount){
+      face=createExpressiveFace(g,{
+        front:-1,quality:'high',
+        skinTone:[0x9b694c,0xb47b58,0x85563f,0xc18a68][i%4],
+        hairTone:[0x211711,0x30231c,0x493326,0x59402e][i%4],
+        seed:i+2,beard:i%5===0?'full':i%3===0?'moustache':'none'
+      });
+      face.group.position.set(0,2.13,0);head=face.group;
       make(robeGeo,cloth,g,0,0,0);
       make(hemGeo,goldTrim,g,0,.09,0).rotation.x=Math.PI/2;
       make(neckGeo,skin,g,0,1.94,0);
@@ -882,6 +882,14 @@ export function createLivingWorld(scene, renderer) {
       }
     } else {
       make(simpleBodyGeo,cloth,g,0,1.15,0);
+      head=make(simpleHeadGeo,skin,g,0,2.12,0);
+      const lowEyes=new THREE.InstancedMesh(eyeGeo,faceDark,2),eyeDummy=new THREE.Object3D();
+      for(let sideIndex=0;sideIndex<2;sideIndex++){
+        eyeDummy.position.set(sideIndex===0?-.11:.11,2.16,-.295);
+        eyeDummy.scale.set(.9,1,.45);eyeDummy.updateMatrix();lowEyes.setMatrixAt(sideIndex,eyeDummy.matrix);
+      }
+      lowEyes.instanceMatrix.needsUpdate=true;g.add(lowEyes);
+      const lowNose=make(noseGeo,skin,g,0,2.1,-.28);lowNose.rotation.x=-Math.PI/2;
       make(simpleHatGeo,i%3===0?gold:cloths[(i+2)%cloths.length],g,0,2.43,0);
       for(const side of [-1,1]){
         const arm=make(simpleArmGeo,cloth,g,side*.52,1.32,0);arm.rotation.z=side*.25;arms.push(arm);
@@ -987,7 +995,7 @@ export function createLivingWorld(scene, renderer) {
         c.arms[0].rotation.x=gait*(c.detailed?.3:.35); c.arms[1].rotation.x=-gait*(c.detailed?.3:.35);
         c.legs[0].rotation.x=-gait*(c.detailed?.34:.42); c.legs[1].rotation.x=gait*(c.detailed?.34:.42);
         c.g.position.y=Math.abs(gait)*.025;
-        c.face.update(time,0);
+        if(c.face)c.face.update(time,0);
         if(c.head)c.head.rotation.y=Math.sin(time*.7+c.phase)*.12;
       }
       for(const cloud of clouds) {
@@ -1015,8 +1023,8 @@ export function createLivingWorld(scene, renderer) {
   const diagnostics={
     crowdCount:citizens.length,
     detailedCrowdCount:detailedCount,
-    faceCount:citizens.length+vendors.length,
-    facialFeatureMeshCount:citizens.reduce((sum,c)=>sum+c.face.featureCount,0)+vendors.reduce((sum,v)=>sum+v.face.featureCount,0),
+    faceCount:citizens.filter(c=>!!c.face).length+vendors.length,
+    facialFeatureMeshCount:citizens.reduce((sum,c)=>sum+ (c.face?.featureCount||0),0)+vendors.reduce((sum,v)=>sum+v.face.featureCount,0),
     vendorCount:vendors.length,
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
     detailedVendorCount:vendors.filter(v=>v.detailed).length,

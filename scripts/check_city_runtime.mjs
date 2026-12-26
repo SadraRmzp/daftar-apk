@@ -107,7 +107,7 @@ for (const width of [390, 1024]) {
   assert.ok(world.root.getObjectByName('Great Sasanian iwan'), 'Sasanian iwan should be present');
   assert.ok(typeof world.update === 'function', 'city animation update function should be returned');
   assert.ok(world.diagnostics, 'city diagnostics should be returned');
-  assert.equal(world.diagnostics.faceCount, world.diagnostics.crowdCount + world.diagnostics.vendorCount, 'every citizen and vendor must have a face rig');
+  assert.equal(world.diagnostics.faceCount, world.diagnostics.detailedCrowdCount + world.diagnostics.vendorCount, 'all close-up citizens and all shopkeepers must have an expressive face rig');
   assert.ok(world.diagnostics.facialFeatureMeshCount > world.diagnostics.faceCount * 12, 'city face rigs should expose layered facial geometry');
   assert.equal(world.diagnostics.spawnFailures, 0, 'every pedestrian must spawn outside collision footprints');
   assert.equal(world.diagnostics.blockedCrowdCount, 0, 'no pedestrian may begin inside an obstacle');
