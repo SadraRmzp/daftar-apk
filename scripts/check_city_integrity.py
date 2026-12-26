@@ -37,8 +37,10 @@ require("g.scale.setScalar(2);" in scribe and "scene.add(g);" in scribe,
 require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,
         "the scribe must remain at the intended city location")
 require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
-require("Math.ceil(Math.abs(amount)/.18)" in city and "moveAxis(dx,'x');moveAxis(dz,'z')" in city,
+require("Math.ceil(Math.abs(amount)/.18)" in city and "const movedX=moveAxis(dx,'x'),movedZ=moveAxis(dz,'z')" in city,
         "avatar movement must use small swept collision steps to prevent tunnelling")
+require("if(Math.abs(movedX-dx)>.025)w.vx=0" in city and "if(Math.abs(movedZ-dz)>.025)w.vz=0" in city,
+        "blocked player movement must not accumulate inertia against walls")
 # Verify the full rotated/scaled footprints of all 18 stalls fit inside the town wall.
 import math
 centers = [(-30,-35.5,0,1),(30,-35.5,0,1),(33.5,0,0,.68)]
