@@ -13,7 +13,35 @@ export function createLivingWorld(scene, renderer) {
   const r = rand(20261226);
   const mat = (color, roughness = .86, extra = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-  const sandstone = mat(0xb98d68), pale = mat(0xe4c49a), shadow = mat(0x704b3a);
+  // Procedural Achaemenid limestone: subtle ashlar courses, warm mineral variation and fine pores.
+  const masonryTexture = (() => {
+    const canvas = document.createElement('canvas'); canvas.width=canvas.height=512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle='#c7a47c'; ctx.fillRect(0,0,512,512);
+    for(let row=0;row<8;row++) {
+      const offset=row%2?64:0, y=row*64;
+      for(let x=-128;x<640;x+=128) {
+        const shade=188+Math.floor(r()*27);
+        ctx.fillStyle=`rgb(${shade},${Math.floor(shade*.83)},${Math.floor(shade*.64)})`;
+        ctx.fillRect(x+offset+1,y+1,126,62);
+        ctx.fillStyle='rgba(255,235,199,.22)'; ctx.fillRect(x+offset+2,y+2,124,2);
+        ctx.fillStyle='rgba(73,48,31,.16)'; ctx.fillRect(x+offset+2,y+61,124,2);
+        for(let n=0;n<34;n++) {
+          const px=x+offset+r()*126, py=y+r()*62;
+          ctx.fillStyle=r()<.5?'rgba(91,62,39,.10)':'rgba(255,241,213,.13)';
+          ctx.fillRect(px,py,1+r()*2,1);
+        }
+      }
+    }
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    return texture;
+  })();
+  const sandstone = mat(0xffffff,.9,{map:masonryTexture});
+  const pale = mat(0xe4c49a,.82,{map:masonryTexture.clone()});
+  const shadow = mat(0x704b3a);
   const turquoise = mat(0x176c72, .46), lapis = mat(0x244a78, .48);
   const copper = mat(0xb97843, .38, { metalness: .48 });
   const gold = mat(0xe3b85e, .3, { metalness: .58 });
