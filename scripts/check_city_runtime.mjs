@@ -119,6 +119,7 @@ for (const width of [390, 1024]) {
   assert.ok(world.diagnostics.detailedCrowdCount >= (width < 700 ? 5 : 12), 'foreground crowd should have enough detailed citizens');
   assert.equal(world.diagnostics.vendorCount, 18, 'every bazaar shop should have a visible attendant');
   assert.equal(world.diagnostics.animatedVendorCount, 18, 'all shop attendants should have working animation pivots');
+  assert.equal(world.diagnostics.vendorsOutsideShopWall, 18, 'shopkeepers must stand in the visible storefront, not inside solid walls');
 
   let meshCount = 0, instancedCount = 0;
   world.root.traverse(object => {
@@ -126,6 +127,7 @@ for (const width of [390, 1024]) {
     if (object.isInstancedMesh) instancedCount++;
   });
   assert.ok(meshCount > 1200, 'expected a populated city mesh graph, received ' + meshCount);
+  assert.ok(meshCount < 2600, 'mobile/desktop city mesh budget should remain bounded, received ' + meshCount);
   assert.ok(instancedCount >= 10, 'expected instanced architecture/foliage, received ' + instancedCount);
 
   const camera = new THREE.Vector3(0, 20, 20);

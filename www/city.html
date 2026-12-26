@@ -917,13 +917,13 @@ function talk(){const L=info.lines,n=lineAt%L.length,l=L[n];$('#line').textConte
 function nextLine(){if(!info)return;lineAt++;talk();scribe.hop=0;scribeSpeech=1.55}
 $('#talk').onclick=nextLine;
 function apply(d){info=d;lineAt=0;
-  if(started){if(d.won){addPrize(d.won,true);fw=8}syncChest();hud(d);talk();return}
+  if(started){if(d.won){addPrize(d.won,true);fw=8}syncChest();hud(d);talk();scribeSpeech=1.55;return}
   started=true;nightT=d.night?1:d.dusk?.45:0;
   const fresh=Math.min(d.seen,d.built);
   for(let i=0;i<d.built;i++)if(i<fresh)stages[i].g.visible=true;else drop(stages[i].g);
   if(d.next)scaffold(d.built,d.have);
   events(d);if(d.creditors)for(const f of flags.slice(0,6))f.position.y-=1.8;
-  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*');setTimeout(startLivingWorld,3200)}
+  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();scribeSpeech=1.55;frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*');setTimeout(startLivingWorld,3200)}
 addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='city')apply(e.data)});
 
 /* دوربین: اول پیش دبیر، بعد کل سرزمین. سرزمین که بزرگ شود، دوربین عقب‌تر می‌رود */
@@ -1156,7 +1156,7 @@ function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.positi
   renderer.domElement.style.touchAction='none'}
 function endWalk(){if(!walk)return;scene.remove(walk.avatar);walk.avatar.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});walk=null;renderer.domElement.style.touchAction='';controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 function walkStep(dt){const w=walk,forward=-w.my,right=w.mx,mag=Math.hypot(forward,right);
-  const targetSpeed=8.5;
+  const targetSpeed=5.5;
   const targetVx=(-Math.sin(w.yaw)*forward+Math.cos(w.yaw)*right)*targetSpeed;
   const targetVz=(-Math.cos(w.yaw)*forward-Math.sin(w.yaw)*right)*targetSpeed;
   const response=1-Math.exp(-dt*(mag>.04?13:9));

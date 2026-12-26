@@ -12,7 +12,7 @@ def require(condition, message):
 
 require("function walkStep(dt)" in city, "third-person movement function must exist")
 require("Math.ceil(Math.abs(amount)/.18)" in city, "movement must use collision-safe substeps")
-require("const targetSpeed=8.5" in city, "third-person walking should use a realistic paced speed")
+require("const targetSpeed=5.5" in city, "third-person walking should use a realistic paced speed")
 require("w.vx+=(targetVx-w.vx)*response" in city and "w.vz+=(targetVz-w.vz)*response" in city,
         "third-person movement should accelerate and decelerate smoothly")
 require("camera.position.lerp(cameraTarget,1-Math.exp(-dt*12))" in city,

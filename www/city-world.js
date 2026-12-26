@@ -625,14 +625,16 @@ export function createLivingWorld(scene, renderer) {
   const vendors=[];
   for(const spot of vendorSpots) {
     const g=new THREE.Group();g.name='Shopkeeper · '+spot.name;
-    g.position.set(spot.x,0,spot.z+2.28);g.rotation.y=Math.PI;spot.quarter.add(g);
+    g.position.set(spot.x,0,spot.z+3.45);g.rotation.y=Math.PI;spot.quarter.add(g);
     const cloth=cloths[spot.clothIndex];
     make(simpleBodyGeo,cloth,g,0,1.02,0);
     make(neckGeo,skin,g,0,1.91,0);
     const head=make(headGeo,skin,g,0,2.16,0);
-    const hair=make(hairGeo,hairMat,g,0,2.32,.035);hair.scale.set(1,.66,.9);
+    if(!isMobile) {
+      const hair=make(hairGeo,hairMat,g,0,2.32,.035);hair.scale.set(1,.66,.9);
+    }
     make(simpleHatGeo,cloths[(spot.clothIndex+3)%cloths.length],g,0,2.49,0);
-    for(const side of[-1,1]) {
+    if(!isMobile)for(const side of[-1,1]) {
       make(eyeGeo,faceDark,g,side*.11,2.18,-.295);
       const brow=make(browGeo,hairMat,g,side*.11,2.23,-.29);brow.rotation.z=-side*.08;
     }
@@ -706,7 +708,7 @@ export function createLivingWorld(scene, renderer) {
         const leg=make(simpleLegGeo,wood,g,side*.2,.48,0);legs.push(leg);
       }
     }
-    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,baseRadius,speed:.055+r()*.025,direction:route===0?1:-1,route,head,detailed:i<detailedCount,travelled:0});
+    citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,baseRadius,speed:.055+r()*.025,direction:route===0?1:-1,route,head,detailed:i<detailedCount,travelled:0,spawned});
   }
 
   // Rooftop standards, fire-altars and wind vanes enrich the ancient skyline silhouette.
@@ -765,7 +767,7 @@ export function createLivingWorld(scene, renderer) {
       for(const c of citizens) {
         if(cameraPosition) {
           const cx=Math.cos(c.angle)*c.routeRadius, cz=Math.sin(c.angle)*c.routeRadius;
-          crowdCullPoint.set(cx,1,cz); c.g.visible=cameraPosition.distanceToSquared(crowdCullPoint)<19000;
+          crowdCullPoint.set(cx,1,cz); c.g.visible=c.spawned&&cameraPosition.distanceToSquared(crowdCullPoint)<19000;
         }
         if(!c.g.visible) continue;
         const step=dt*c.speed*c.direction, oldAngle=c.angle, oldRadius=c.routeRadius;
@@ -833,6 +835,7 @@ export function createLivingWorld(scene, renderer) {
     detailedCrowdCount:detailedCount,
     vendorCount:vendors.length,
     animatedVendorCount:vendors.filter(v=>v.arms.length===2&&!!v.head).length,
+    vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z>=3.2).length,
     spawnFailures:crowdSpawnFailures,
     get blockedCrowdCount(){return citizens.filter(c=>isCrowdBlocked(c.g.position.x,c.g.position.z)).length;},
     get movingCrowdCount(){return citizens.filter(c=>c.travelled>.05).length;},

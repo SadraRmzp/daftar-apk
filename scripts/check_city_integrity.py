@@ -24,6 +24,10 @@ require("vendorSpots.push({quarter,x,z" in world and "const vendors=[]" in world
         "all 18 bazaar stalls must receive a shopkeeper")
 require("vendorCount:vendors.length" in world and "animatedVendorCount:vendors.filter" in world,
         "shopkeeper population and animation must be measured by runtime diagnostics")
+require("spot.z+3.45" in world and "vendorsOutsideShopWall:vendors.filter(v=>v.g.position.z>=3.2).length" in world,
+        "shopkeepers must be positioned outside solid storefront walls and checked at runtime")
+require("spawned});" in world and "c.g.visible=c.spawned&&" in world,
+        "failed citizen spawns must remain hidden after camera culling")
 require("modular_fort_01" not in world and "modular_fort_01" not in city,
         "unused non-Iranian modular fort assets must not return to the city")
 require("addCrowdObstacle(wx,wz,hx,hz)" in world and "addPedestrianObstacle(wx,wz,hx,hz,0)" in city,
@@ -42,6 +46,8 @@ require("g.scale.setScalar(2);" in scribe and "scene.add(g);" in scribe,
         "the cinematic scribe must be scaled and attached to the scene")
 require("const scribe=dabir3d();scribe.g.position.set(9,0,50)" in city,
         "the scribe must remain at the intended city location")
+require("talk();scribeSpeech=1.55" in city,
+        "the scribe should animate speech when a new story line is presented")
 require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
 require("Math.ceil(Math.abs(amount)/.18)" in city and "const movedX=moveAxis(dx,'x'),movedZ=moveAxis(dz,'z')" in city,
         "avatar movement must use small swept collision steps to prevent tunnelling")
