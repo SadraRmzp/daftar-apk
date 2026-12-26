@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * A self-contained, deterministic living-city layer.
@@ -20,6 +21,28 @@ export function createLivingWorld(scene, renderer) {
   const wood = mat(0x60402d), leaf = mat(0x315b3b), leaf2 = mat(0x54794a);
   const waterMat = mat(0x286d83, .19, { metalness: .25, transparent: true, opacity: .9 });
   const root = new THREE.Group(); root.name = 'Living Iranian city'; scene.add(root);
+  // A real, licensed modular fort is bundled during CI; keep procedural walls as fallback.
+  const fortLoader = new GLTFLoader();
+  fortLoader.load('./assets/polyhaven/modular_fort_01.gltf', (asset) => {
+    const fort = asset.scene;
+    fort.name = 'Poly Haven Modular Fort 01 (CC0)';
+    fort.scale.setScalar(.82);
+    fort.position.set(108, 0, 58);
+    fort.rotation.y = -Math.PI * .22;
+    fort.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+        if (node.material) {
+          node.material.roughness = Math.max(.68, node.material.roughness ?? .85);
+          node.material.envMapIntensity = .72;
+        }
+      }
+    });
+    root.add(fort);
+  }, undefined, (error) => {
+    console.info('Using procedural fortification fallback; optional model unavailable.', error);
+  });
   const citizens = [], lanterns = [], clouds = [];
   const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
   const make = (g, m, p, x=0, y=0, z=0) => {
