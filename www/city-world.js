@@ -122,7 +122,9 @@ export function createLivingWorld(scene, renderer) {
     box(citadel,1.55,.38,.16,pale,px,4.5,-18.25);
   }
   const citizens = [], lanterns = [], clouds = [];
-  const quality = Math.min(1, Math.max(.35, (renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65) * (innerWidth < 430 ? .68 : 1)));
+  const quality = isMobile
+    ? Math.min(.42, Math.max(.32, (renderer.capabilities.maxTextureSize >= 4096 ? .42 : .36) * (innerWidth < 430 ? .9 : 1)))
+    : Math.min(1, renderer.capabilities.maxTextureSize >= 4096 ? 1 : .65);
   // Stepped stone roof inspired by ancient Iranian fire-temple and palace rooflines;
   // deliberately avoids later Islamic dome silhouettes.
   const dome = (p,x,z,rad,height,m) => {
@@ -244,7 +246,7 @@ export function createLivingWorld(scene, renderer) {
     arch(market,x,0,z+3.0,3.4,3.8,.22,lapis);
     const sign=box(market,2.4,.7,.18,gold,x,3.7,z+(row?3.05:-3.05));
     sign.material.emissive=new THREE.Color(0x50300a); sign.material.emissiveIntensity=.16;
-    const lamp=new THREE.PointLight(0xffb45c,isMobile?1.1:3.5,13,2); lamp.position.set(x,4.1,z); market.add(lamp); lanterns.push(lamp);
+    if(!isMobile || i%2===0){const lamp=new THREE.PointLight(0xffb45c,isMobile?.55:3.5,isMobile?9:13,2);lamp.position.set(x,4.1,z);market.add(lamp);lanterns.push(lamp);}
   }
 
   // A Persian palace courtyard with columned arcades, central water basin and square corner towers.
