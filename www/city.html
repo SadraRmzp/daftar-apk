@@ -437,6 +437,42 @@ function addCityArchitecture(){
       slit.material.emissive=new THREE.Color(0xff9a42);slit.material.emissiveIntensity=.18;
     }
   }
+  // میدان شاهنشاهیِ ورودی: صحن سنگی و محور تشریفاتی متصل به دروازه و کاخ.
+  // همهٔ اجزا از هندسه‌های ساده و متریال مشترک ساخته می‌شوند؛ بدون نور یا انیمیشن تازه.
+  addPersianCourtyard(gate,0,-10,34,18,.12);
+  detailBox(gate,5,.24,5,trim,0,.24,-10);
+  cyl(1.75,2.05,.48,light,0,.48,-10,gate,20);
+  cyl(1.22,1.48,.42,gold,0,.93,-10,gate,16);
+  cyl(.24,.3,1.05,light,0,1.62,-10,gate,12);
+  // مسیر تشریفاتی سنگ‌فرش از میدان تا آستانهٔ کاخ.
+  addPersianCourtyard(gate,0,-24,13,9,.12);
+  for(const x of [-7.7,7.7]){
+    detailBox(gate,.38,.48,18,trim,x,.24,-17);
+    for(const z of [-11,-16,-21])detailBox(gate,.7,.12,.7,gold,x,.52,z);
+  }
+  // دو نگهبان بالدارِ الهام‌گرفته از نقش‌برجسته‌های هخامنشی، رو به بیرون دروازه.
+  for(const side of [-1,1]){
+    const x=side*11,z=-6,face=grp(x,0,z,gate);face.rotation.y=side<0?Math.PI:0;
+    detailBox(face,2.8,.7,3.8,trim,0,.55,0);
+    const torso=ball(1.05,gold,0,1.65,-.15,face,12);torso.scale.set(1.0,.78,1.55);
+    ball(.72,light,0,2.55,.95,face,12);
+    detailBox(face,.9,.42,1.25,light,0,2.45,1.55);
+    for(const sx of [-1,1]){
+      detailBox(face,.42,1.05,.5,gold,sx*.72,1.05,1.15);
+      detailBox(face,.42,1.05,.5,gold,sx*.72,1.05,-1.15);
+      const wing=detailBox(face,1.65,.18,2.5,light,sx*1.35,2.0,-.2);
+      wing.rotation.z=sx*.28;
+      for(let feather=0;feather<3;feather++){
+        const f=detailBox(face,.18,.12,1.35,gold,sx*(1.55+feather*.16),2.02,-.85+feather*.58);
+        f.rotation.x=-.18;
+      }
+    }
+    // شاخ‌های کوتاه و تاج پلکانی؛ بدون سیلوئت گنبدی.
+    for(const sx of [-1,1]){
+      const horn=cone(.16,.72,gold,sx*.48,3.15,1.05,face,6);horn.rotation.z=-sx*.38;
+    }
+    detailBox(face,1.7,.16,.22,gold,0,3.05,.92);
+  }
   // صحن مرکزی و سنگ‌فرش با رگه‌های هندسی
   const court=stages[7].g;
   addPersianCourtyard(court,0,-4,43,31,4.12);
