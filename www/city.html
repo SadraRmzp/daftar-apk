@@ -137,9 +137,9 @@ if(!isMobile){
     catch(err){console.warn('HDRI fallback active',err);hdr.dispose();pmrem.dispose()}
   },undefined,err=>{console.warn('Online HDRI unavailable; using built-in sky',err);pmrem.dispose()});
 }
-let composer=null;
+let composer=null, bloom=null;
 if(!isMobile){composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-  const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.12,.35,.94);composer.addPass(bloom);
+  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.12,.35,.94);composer.addPass(bloom);
   const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null},darkness:{value:.16}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float darkness;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5));float shade=1.0-smoothstep(.28,.78,d)*darkness;c.rgb*=shade;gl_FragColor=c;}'});composer.addPass(vignette);composer.addPass(new OutputPass());
 }
 
@@ -485,7 +485,7 @@ const C=h=>new THREE.Color(h),mix=(a,b,t)=>C(a).lerp(C(b),t);
 function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);scene.environmentIntensity=.22+.28*(1-t);
   skyU.top.value=sand(mix(0x233a7a,0x04051a,t));skyU.mid.value=sand(mix(0x8a5f9e,0x141a45,t));skyU.low.value=sand(mix(0xffc27a,0x3a2f5e,t));skyU.sunC.value=mix(0xffb45a,0x9fb8ff,t);skyU.night.value=(.2+.8*t)*(1-k);
   scene.fog.color=sand(mix(0xc98a86,0x241f48,t));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=mix(0xffd2a0,0x8ea6ff,t);sun.intensity=(1.85-.75*t)*(1-k*.35);sun.position.set(-60,38+t*30,-25+t*60);hemi.color=mix(0xbfd0ff,0x8494e0,t);hemi.intensity=.72-.12*t;
-  bloom.strength=.10+.12*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
+  if(bloom)bloom.strength=.10+.12*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
 
 /* ساختن صحنه از روی داده */
 const anim=[];let info=null,lineAt=0,started=false,intro=-1,shot=false,userMoved=false,life=0,fw=0;
