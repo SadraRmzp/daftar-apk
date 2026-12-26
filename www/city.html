@@ -415,44 +415,25 @@ stage([-32,6],g=>{
     }
   }
 });
-/* ۶ بازار شهر؛ بیرون از باروی کاخ و در امتداد گذر عمومی */
-stage([-28,-30],g=>{
-  g.position.set(-28,0,-30);
-  const names=['نان سنگک','پارچه و دیبا','زرگری','سفال و کوزه','ادویه‌فروشی','میوه و خشکبار'];
-  const colors=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c,0x9b4931,0x4f7d43];
-  const labelMaterial=name=>{
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#241a16';ctx.fillRect(0,0,512,128);
-    ctx.strokeStyle='#e7bd70';ctx.lineWidth=7;ctx.strokeRect(4,4,504,120);
-    ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold 43px Vazirmatn,Tahoma,sans-serif';ctx.fillStyle='#ffe5ad';ctx.fillText(name,256,66,470);
-    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
-  };
-  const breadGeo=new THREE.SphereGeometry(.34,10,8),fruitGeo=new THREE.SphereGeometry(.24,10,8);
-  const rollGeo=new THREE.CylinderGeometry(.16,.16,.78,10),jarGeo=new THREE.CylinderGeometry(.18,.25,.5,10);
-  const coinGeo=new THREE.CylinderGeometry(.2,.2,.055,12),ringGeo=new THREE.TorusGeometry(.2,.055,6,14);
-  for(let i=0;i<6;i++){
-    const x=(i%3-1)*8.5,z=(Math.floor(i/3)-.5)*9.5,c=colors[i];
-    addPedestrianObstacle(-28+x,-30+z,2.75,2.45,6);
-    box(4.8,.72,1.35,wood,x,.55,z+2.25,g);
-    for(const side of[-1,1]){
-      cyl(.075,.09,3.45,wood,x+side*2.05,1.72,z+2.25,g,8);
-      ball(.12,gold,x+side*2.05,3.48,z+2.25,g,8);
-    }
-    const canopy=box(4.7,.2,3.35,M(c,{roughness:.72}),x,3.15,z+.45,g);canopy.rotation.x=.12;
-    box(4.55,.09,.18,gold,x,3.02,z-1.23,g);
-    box(3.55,.76,.18,wood,x,4.05,z+3.0,g);
-    mk(new THREE.PlaneGeometry(3.28,.58),labelMaterial(names[i]),x,4.05,z+3.105,g);
-    const shelfZ=z+2.2;
-    if(i===0){for(let k=-1;k<=1;k++)mk(breadGeo,M(0xc58a45),x+k*.9,1.05,shelfZ,g).scale.set(1.05,.62,.75)}
-    if(i===1){for(let k=-1;k<=1;k++){const m=mk(rollGeo,M(0x285b78),x+k*.95,1.08,shelfZ,g);m.rotation.z=Math.PI/2}}
-    if(i===2){for(let k=-1;k<=1;k++){mk(ringGeo,M(0xdcb34e,{metalness:.62,roughness:.32}),x+k*.72,1.12,shelfZ,g);mk(coinGeo,M(0xdcb34e),x+k*.72+.25,1.02,shelfZ,g)}}
-    if(i===3){for(let k=-1;k<=1;k++)mk(jarGeo,M(0x9b4931),x+k*.9,1.1,shelfZ,g)}
-    if(i===4){for(let k=-1;k<=1;k++){mk(jarGeo,M(0xb65a28),x+k*.9,1.1,shelfZ,g);mk(fruitGeo,M(0xd1a33f),x+k*.9,1.42,shelfZ,g)}}
-    if(i===5){for(let k=-1;k<=1;k++)mk(fruitGeo,M([0x9b382e,0x6d8b3c,0xd5a33e][(k+1)%3]),x+k*.85,1.12,shelfZ,g)}
+/* ۶ میدان ورودی بازار؛ مغازه‌ها در سه محلهٔ داخل باروی شهر قرار دارند. */
+stage([-34,-14],g=>{
+  g.position.set(-34,0,-14);
+  box(13,.32,8,stone,0,.16,0,g);
+  box(13.5,.16,8.5,trim,0,.38,0,g);
+  for(const side of[-1,1]){
+    box(.9,4.4,1.0,light,side*5.2,2.55,0,g);
+    box(1.25,.28,1.25,gold,side*5.2,4.85,0,g);
   }
-  for(let i=0;i<8;i++)person(-12+i*3.4,12,[0x9c3d35,0x1f6f8b,0x9a743b,0x42664d][i%4],1.2,2.2,0,g,true);
+  box(11.2,.72,1.1,stone,0,4.65,0,g);
+  box(10.8,.18,.72,trim,0,5.12,0,g);
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#241a16';ctx.fillRect(0,0,512,128);
+  ctx.strokeStyle='#e7bd70';ctx.lineWidth=7;ctx.strokeRect(4,4,504,120);
+  ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 48px Vazirmatn,Tahoma,sans-serif';ctx.fillStyle='#ffe5ad';ctx.fillText('بازار شهر',256,66);
+  const signTexture=new THREE.CanvasTexture(canvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+  mk(new THREE.PlaneGeometry(7.2,1.05),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}),0,3.65,.58,g);
+  addPedestrianObstacle(-39.2,-14,.65,.65,6);addPedestrianObstacle(-28.8,-14,.65,.65,6);
 });
 /* ۷ دیوار و دروازه */
 const WZ=40;
@@ -999,26 +980,21 @@ $('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
 
 /* قدم زدن */
 const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
+const townBazaars=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
+for(const [cx,cz,rotation,scale] of townBazaars){
+  const c=Math.cos(rotation),s=Math.sin(rotation);
+  for(let i=0;i<6;i++){
+    const lx=(i%3-1)*9,lz=(Math.floor(i/3)-.5)*17,localZ=lz+1.1;
+    const wx=cx+(lx*c+localZ*s)*scale,wz=cz+(-lx*s+localZ*c)*scale;
+    const hx=(Math.abs(c)*3.3+Math.abs(s)*4.0)*scale+.55;
+    const hz=(Math.abs(s)*3.3+Math.abs(c)*4.0)*scale+.55;
+    addPedestrianObstacle(wx,wz,hx,hz,0);
+  }
+}
 const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);
-// Collision volumes for all 18 distributed bazaar stalls, transformed into world space.
-// The axis-aligned bounds include a small shoulder margin for the third-person avatar.
-const bazaars=[[-57,-18,-.34],[53,12,.48],[-4,-65,.08]];
-for(const [cx,cz,rotation] of bazaars){
-  const c=Math.cos(rotation),s=Math.sin(rotation);
-  for(let i=0;i<6;i++){
-    const lx=(i%3-1)*8.2,lz=(Math.floor(i/3)-.5)*9.2;
-    const wx=cx+lx*c+lz*s,wz=cz-lx*s+lz*c;
-    const hx=Math.abs(c)*3.3+Math.abs(s)*2.9+.5;
-    const hz=Math.abs(s)*3.3+Math.abs(c)*2.9+.5;
-    add(wx-hx,wx+hx,wz-hz,wz+hz);
-  }
-}
-for(let i=0;i<6;i++){
-  const x=-28+(i%3-1)*8.5,z=-30+(Math.floor(i/3)-.5)*9.5;
-  add(x-2.75,x+2.75,z-2.45,z+2.45);
-}
+
 add(-54,-16,-4,28);add(39.5,76.5,24.5,61.5);
 pedestrianObstacles.forEach(b=>{if(info&&info.built>=b[4])L.push(b.slice(0,4))});
 return L};

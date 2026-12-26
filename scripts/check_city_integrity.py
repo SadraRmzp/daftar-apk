@@ -6,24 +6,46 @@ city = Path("www/city.html").read_text(encoding="utf-8")
 def require(condition, message):
     if not condition: raise SystemExit("CITY CHECK FAILED: " + message)
 registry = world.find("const crowdObstacles=[]")
-first_registration = world.find("addCrowdObstacle(cx+")
+first_registration = world.find("addCrowdObstacle(wx,wz")
 require(registry >= 0 and first_registration > registry, "crowd collision registry must precede bazaar registration")
 require(world.count("{name:'") == 18, "expected 18 named city-world shops")
 require("shopLabel(shopCatalog[district*6+i].name)" in world, "every city-world shop must display its Persian name")
 require("addShopStock(quarter,x,z,shopCatalog[district*6+i].kind)" in world, "every city-world shop must display trade-specific stock")
-require("const isCrowdBlocked=" in world and "if(isCrowdBlocked(x,z))" in world, "city citizens must avoid registered obstacles")
-require("stage([-28,-30],g=>" in city and "g.position.set(-28,0,-30)" in city,
-        "public market and its construction marker must be inside city walls but outside palace court")
-require("addPedestrianObstacle(-28+x,-30+z,2.75,2.45,6)" in city,
-        "market stall collision bounds must use relocated world coordinates")
-for name in ("نان سنگک", "پارچه و دیبا", "زرگری", "سفال و کوزه", "ادویه‌فروشی", "میوه و خشکبار"):
-    require(name in city, "missing town-market sign: " + name)
+require("px< -43||px>43||pz< -47||pz>37" in world, "living citizens must remain inside the city wall line")
+require("crowdPathBlocked(oldX,oldZ,x,z)" in world, "living citizens must use swept collision to avoid tunnelling")
+require("const isCrowdBlocked=" in world, "city citizens must avoid registered obstacles")
+require("stage([-34,-14],g=>" in city and "بازار شهر" in city,
+        "public market entrance must be placed in the town, outside the palace enclosure")
+require("const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]]" in world,
+        "all 18 shops must be placed inside the walled town in three districts")
+require("const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;" in world,
+        "bazaar stalls must leave pedestrian aisles between rows")
+require("addCrowdObstacle(wx,wz,hx,hz)" in world and "addPedestrianObstacle(wx,wz,hx,hz,0)" in city,
+        "crowd, townspeople and player must share full stall collision footprints")
 require("pedestrianBlocked(px+ox,pz+oz,.42)" in city,
         "pedestrian collision must account for parent-group world offsets")
+require("const townBazaars=" in city and "addPedestrianObstacle(wx,wz,hx,hz,0)" in city,
+        "18 market stall bounds must be registered before NPC/player movement")
 require("addPedestrianObstacle" in city and "pedestrianObstacles.forEach" in city, "player collision must include registered structures")
 require("x+.48>b[0]&&x-.48<b[1]" in city and "z+.48>b[2]&&z-.48<b[3]" in city,
         "avatar collision must account for body radius on both axes")
 require("walk={x:-28,z:-18" in city, "third-person mode must start inside the town near the public market")
 require("Math.ceil(Math.abs(amount)/.18)" in city and "moveAxis(dx,'x');moveAxis(dz,'z')" in city,
         "avatar movement must use small swept collision steps to prevent tunnelling")
-print("City integrity checks passed: 18 named shops, stocked displays, relocated market, pedestrian avoidance and avatar collision.")
+# Verify the full rotated/scaled footprints of all 18 stalls fit inside the town wall.
+import math
+centers = [(-30,-35.5,0,1),(30,-35.5,0,1),(33.5,0,0,.68)]
+for cx,cz,rotation,scale in centers:
+    c,s = math.cos(rotation),math.sin(rotation)
+    for i in range(6):
+        lx=(i%3-1)*9
+        lz=(i//3-.5)*17+1.1
+        wx=cx+(lx*c+lz*s)*scale
+        wz=cz+(-lx*s+lz*c)*scale
+        hx=(abs(c)*3.3+abs(s)*4.0)*scale
+        hz=(abs(s)*3.3+abs(c)*4.0)*scale
+        require(wx-hx >= -46 and wx+hx <= 46 and wz-hz >= -50 and wz+hz <= 40,
+                "a bazaar stall is outside the city wall")
+        overlaps_palace = wx+hx > -23.5 and wx-hx < 23.5 and wz+hz > -21.5 and wz-hz < 13.5
+        require(not overlaps_palace, "a bazaar stall overlaps the palace enclosure")
+print("City integrity checks passed: 18 named/stocked shops inside the walls, clear market aisles, palace separation, swept crowd collision and avatar collision.")

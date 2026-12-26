@@ -348,8 +348,20 @@ export function createLivingWorld(scene, renderer) {
   // Collision registry is declared before any bazaar stall is registered.
   const crowdObstacles=[];
   const addCrowdObstacle=(x,z,hx,hz)=>crowdObstacles.push([x-hx,x+hx,z-hz,z+hz]);
-  const isCrowdBlocked=(px,pz)=>crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
-  // Three open bazaar quarters spread through the city streets, not packed into the palace court.
+  const isCrowdBlocked=(px,pz)=>px< -43||px>43||pz< -47||pz>37||
+    crowdObstacles.some(b=>px+.62>b[0]&&px-.62<b[1]&&pz+.62>b[2]&&pz-.62<b[3]);
+  const crowdPathBlocked=(x0,z0,x1,z1)=>{
+    const distance=Math.hypot(x1-x0,z1-z0),steps=Math.max(1,Math.ceil(distance/.3));
+    for(let k=1;k<=steps;k++){const f=k/steps;if(isCrowdBlocked(x0+(x1-x0)*f,z0+(z1-z0)*f))return true}
+    return false;
+  };
+  addCrowdObstacle(0,-4,23.5,17.5);
+  addCrowdObstacle(17,23,2.6,2.6);
+  addCrowdObstacle(-37,28,7.5,9);
+  addCrowdObstacle(-19,35,4.5,4.5);
+  addCrowdObstacle(-9,25,2.5,2.5);addCrowdObstacle(9,25,2.5,2.5);
+  for(const [x,z] of [[34,20],[41,25],[33,31],[42,34]])addCrowdObstacle(x,z,2.7,2.5);
+  // Three public bazaar quarters are distributed through the walled town, away from the palace.
   const shopCatalog=[
     {name:'نان سنگک',kind:'bread'},{name:'پارچه و دیبا',kind:'fabric'},{name:'زرگری',kind:'gold'},
     {name:'سفال و کوزه',kind:'pottery'},{name:'ادویه‌فروشی',kind:'spice'},{name:'میوه و خشکبار',kind:'fruit'},
@@ -358,7 +370,7 @@ export function createLivingWorld(scene, renderer) {
     {name:'غله و حبوبات',kind:'grain'},{name:'ابریشم',kind:'silk'},{name:'نجاری',kind:'wood'},
     {name:'شیرینی‌پزی',kind:'sweets'},{name:'عطر و روغن',kind:'perfume'},{name:'ابزار کشاورزی',kind:'tools'}
   ];
-  const bazaarCenters=[[-57,-18,-.34],[53,12,.48],[-4,-65,.08]];
+  const bazaarCenters=[[-30,-35.5,0,1],[30,-35.5,0,1],[33.5,0,0,.68]];
   const stockGeo={
     loaf:new THREE.SphereGeometry(.32,10,8),jar:new THREE.CylinderGeometry(.19,.24,.52,10),
     roll:new THREE.CylinderGeometry(.16,.16,.68,10),fruit:new THREE.SphereGeometry(.22,10,8),
@@ -406,13 +418,15 @@ export function createLivingWorld(scene, renderer) {
     return new THREE.MeshBasicMaterial({map:texture});
   }
   for(let district=0;district<bazaarCenters.length;district++) {
-    const [cx,cz,rotation]=bazaarCenters[district], quarter=new THREE.Group();
-    quarter.position.set(cx,0,cz); quarter.rotation.y=rotation; root.add(quarter);
+    const [cx,cz,rotation,scale]=bazaarCenters[district], quarter=new THREE.Group();
+    quarter.position.set(cx,0,cz); quarter.rotation.y=rotation; quarter.scale.setScalar(scale); root.add(quarter);
     for(let i=0;i<6;i++) {
-      const x=(i%3-1)*8.2, z=(Math.floor(i/3)-.5)*9.2;
-      const hx=Math.abs(Math.cos(rotation))*3.3+Math.abs(Math.sin(rotation))*2.9+.35;
-      const hz=Math.abs(Math.sin(rotation))*3.3+Math.abs(Math.cos(rotation))*2.9+.35;
-      addCrowdObstacle(cx+x*Math.cos(rotation)+z*Math.sin(rotation),cz-x*Math.sin(rotation)+z*Math.cos(rotation),hx,hz);
+      const x=(i%3-1)*9, z=(Math.floor(i/3)-.5)*17;
+      const c=Math.cos(rotation),s=Math.sin(rotation),localZ=z+1.1;
+      const wx=cx+(x*c+localZ*s)*scale,wz=cz+(-x*s+localZ*c)*scale;
+      const hx=(Math.abs(c)*3.3+Math.abs(s)*4.0)*scale+.55;
+      const hz=(Math.abs(s)*3.3+Math.abs(c)*4.0)*scale+.55;
+      addCrowdObstacle(wx,wz,hx,hz);
       box(quarter,6.6,4.5,5.8,sandstone,x,2.25,z);
       box(quarter,7,.35,6.2,pale,x,4.6,z);
       const awning=make(new THREE.BoxGeometry(6.7,.18,4.6),mat(awningColors[(i+district)%4],.7),quarter,x,5.0,z+2.8);
@@ -500,7 +514,10 @@ export function createLivingWorld(scene, renderer) {
   const crowdCount=Math.floor(38*quality), detailedCount=Math.min(8,Math.ceil(crowdCount*.22));
   for(let i=0;i<crowdCount;i++) {
     const g=new THREE.Group();root.add(g);
-    const route=i%4,radius=18+(i%7)*3,angle=r()*Math.PI*2,cloth=cloths[i%cloths.length];
+    const route=i%4,routeRadius=32+route*1.3+(i%2)*.25,cloth=cloths[i%cloths.length];
+    let angle=r()*Math.PI*2;
+    for(let attempt=0;attempt<96&&isCrowdBlocked(Math.cos(angle)*routeRadius,Math.sin(angle)*routeRadius);attempt++)angle+=Math.PI/48;
+    g.position.set(Math.cos(angle)*routeRadius,0,Math.sin(angle)*routeRadius);
     const arms=[],legs=[];let head=null;
     if(i<detailedCount){
       make(robeGeo,cloth,g,0,0,0);
@@ -537,7 +554,6 @@ export function createLivingWorld(scene, renderer) {
         const leg=make(simpleLegGeo,wood,g,side*.2,.48,0);legs.push(leg);
       }
     }
-    const routeRadius=route===0?radius:route===1?38:route===2?58:76;
     citizens.push({g,arms,legs,phase:r()*6.28,angle,routeRadius,speed:.16+r()*.18,route,head,detailed:i<detailedCount});
   }
 
@@ -595,10 +611,11 @@ export function createLivingWorld(scene, renderer) {
         const step=dt*c.speed*(c.route===0?1:-1), oldAngle=c.angle;
         let nextAngle=oldAngle+step;
         let x=Math.cos(nextAngle)*c.routeRadius, z=Math.sin(nextAngle)*c.routeRadius;
-        if(isCrowdBlocked(x,z)){
+        const oldX=Math.cos(oldAngle)*c.routeRadius,oldZ=Math.sin(oldAngle)*c.routeRadius;
+        if(crowdPathBlocked(oldX,oldZ,x,z)){
           nextAngle=oldAngle-step*1.5;
           x=Math.cos(nextAngle)*c.routeRadius;z=Math.sin(nextAngle)*c.routeRadius;
-          if(isCrowdBlocked(x,z)){nextAngle=oldAngle;x=Math.cos(oldAngle)*c.routeRadius;z=Math.sin(oldAngle)*c.routeRadius;}
+          if(crowdPathBlocked(oldX,oldZ,x,z)){nextAngle=oldAngle;x=oldX;z=oldZ;}
           else c.speed=-c.speed;
         }
         c.angle=nextAngle;
