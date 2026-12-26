@@ -54,13 +54,13 @@ export function createLivingWorld(scene, renderer) {
   // Stepped stone roof inspired by ancient Iranian fire-temple and palace rooflines;
   // deliberately avoids later Islamic dome silhouettes.
   const dome = (p,x,z,rad,height,m) => {
+    // Historical helper name retained for compatibility; geometry is now a square stepped roof.
     const g=new THREE.Group(); g.position.set(x,0,z); p.add(g);
-    const tiers=3;
-    for(let i=0;i<tiers;i++) {
-      const rr=rad*(1-i*.22), hh=Math.max(.22,height*.22);
-      cylinder(g,rr*.94,rr,hh,m,0,height*.35+i*hh,0,12);
+    for(let i=0;i<3;i++) {
+      const size=rad*2*(1-i*.23), hh=Math.max(.22,height*.2);
+      box(g,size,hh,size,m,0,height*.22+i*hh,0);
+      box(g,size*1.05,.1,size*1.05,gold,0,height*.22+i*hh+hh/2+.05,0);
     }
-    make(new THREE.ConeGeometry(rad*.48,height*.48,8),m,g,0,height*.93,0);
     return g;
   };
   const arch = (p,x,y,z,w,h,depth,m) => {
