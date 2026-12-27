@@ -66,7 +66,7 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 <body>
 <div id="load">سرزمین دارد بیدار می‌شود…</div>
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
-<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button></div>
+<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button><button id="hallBtn" style="display:none">🏛️ تالار شاه</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
 <div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button></div>
 <div class="bottom">
@@ -97,7 +97,7 @@ const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,1,900);
 const controls=new OrbitControls(camera,renderer.domElement);
 Object.assign(controls,{enableDamping:true,enablePan:false,minDistance:30,maxDistance:300,maxPolarAngle:1.48,minPolarAngle:.45,autoRotate:true,autoRotateSpeed:.35});
 controls.target.set(0,6,0);
-const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+const composer=new EffectComposer(renderer);const renderPass=new RenderPass(scene,camera);composer.addPass(renderPass);
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.35,.5,.86);composer.addPass(bloom);
 const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null},darkness:{value:.16}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D tDiffuse;uniform float darkness;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float d=distance(vUv,vec2(.5));float shade=1.0-smoothstep(.28,.78,d)*darkness;c.rgb*=shade;gl_FragColor=c;}'});composer.addPass(vignette);composer.addPass(new OutputPass());
 
@@ -162,10 +162,10 @@ const model=n=>models[n]||(models[n]=gltf.loadAsync('models/'+n+'.glb'));
 function actor(g,name,scale,clip='idle',speed=1){model(name).then(src=>{g.clear();const m=cloneSkinned(src.scene);m.scale.setScalar(scale);
   m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});g.add(m);
   const mixer=new THREE.AnimationMixer(m),a=mixer.clipAction(THREE.AnimationClip.findByName(src.animations,clip));a.timeScale=speed;a.time=Math.random()*a.getClip().duration;a.play();actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
-const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene)return true}return false};
+const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene||o===hall)return o===(walk?.inside?hall:scene)}return false};
 /* اسب‌ها */
 const COATS={bay:[0x8a4a26,0x1c130e],chestnut:[0xb4622c,0x7a3a18],black:[0x3a302c,0x0e0b0a],grey:[0xf1ebdf,0xd9cfbd],gold:[0xe0ad62,0xf3e6c4],pied:[0xf1ebdf,0x2a1c14]};
-const SEAT=2.08,rideable=[];let courtKing=null;
+const SEAT=2.08,rideable=[],royals=[];
 function horse(g,coat,clip='idle',speed=1){const h={g,rider:null,clip,speed,acts:null};
   h.play=(c,sp=1)=>{if(h.acts&&h.clip!==c){h.acts[c].reset().play();h.acts[h.clip].crossFadeTo(h.acts[c],.25,false)}h.clip=c;h.speed=sp;if(h.acts)h.acts[c].timeScale=sp};
   h.loaded=model('horse').then(src=>{g.clear();const m=cloneSkinned(src.scene);m.scale.setScalar(1.35);
@@ -254,7 +254,7 @@ stage([-4,-15],g=>{g.position.y=Y;sbox(17,8,10,-4,4,-15,g);box(17.4,2,10.4,M(0xf
   for(const x of[-9,-4,1]){const d=mk(new THREE.ShapeGeometry(arch),M(0x2a1218,{emissive:0xffa63d,emissiveIntensity:0}),x,0,-9.93,g);d.userData.lamp=1;const f=mk(new THREE.TorusGeometry(1.35,.14,8,24,Math.PI),gold,x,4.1,-9.9,g);f.scale.y=1.3}
   flag(-12,10.4,-15,g,0x9c2f3d);flag(4,10.4,-15,g,0x9c2f3d)});
 /* شاه و ملکه جلوی کاخ */
-{const court=stages[stages.length-1].g;for(const [n,x,z,sc] of [['king',-6,-7.6,2.1],['queen',-2.6,-7.6,2.1],['guard',-9.4,-7.4,1.7],['guard',.8,-7.4,1.7]]){const g=grp(x,0,z,court);actor(g,n,sc);if(n==='king')courtKing=g}}
+{const court=stages[stages.length-1].g;for(const [n,x,z,sc] of [['king',-6,-7.6,2.1],['queen',-2.6,-7.6,2.1],['guard',-9.4,-7.4,1.7],['guard',.8,-7.4,1.7]]){const g=grp(x,0,z,court);actor(g,n,sc);if(n==='king'||n==='queen')royals.push(g)}}
 /* ۱۱ شیرها */
 stage([0,18],g=>{lion(-9,18,0,g);lion(9,18,0,g);lion(-4.5,7,0,g,Y);lion(4.5,7,0,g,Y);for(const s of[-1,1])lion(s*3.8,WZ+4.5,0,g)});
 /* ۱۲ برج شاهنشاهی */
@@ -360,7 +360,7 @@ function events(d){
   if(d.random==='baby'&&d.built>=3){const b=grp(38,6.5,27);for(let i=0;i<3;i++)ball(.5,M([0xff8fb1,0x8fd0ff,0xffe28a][i]),i*1.1-1.1,i%2*.6,0,b)}
   stormK=d.demon?[0,.15,.35,.55][d.demon]:0;if(d.army)stormK=.6;if(stormK>.2)weather('storm')}
 
-function hud(d){$('#sub').textContent=`${d.title} · جمعیت ${fa(d.pop)} · ${fa(d.built)} از ${fa(stages.length)} بنا`;$('#next').textContent=d.next?`بنای بعدی: ${d.next}`:'امپراتوری کامل شد 👑';
+function hud(d){$('#hallBtn').style.display=d.built>=10?'':'none';$('#sub').textContent=`${d.title} · جمعیت ${fa(d.pop)} · ${fa(d.built)} از ${fa(stages.length)} بنا`;$('#next').textContent=d.next?`بنای بعدی: ${d.next}`:'امپراتوری کامل شد 👑';
   $('#count').textContent=d.next?`${fa(d.need-d.have)} سنگ مانده`:'';$('#fill').style.width=(d.next?d.have/d.need:1)*100+'%';
   const tags=[d.army?'لشکر دیو':d.demon?'دیو ولخرجی':'',d.creditors?'سپاه طلبکاران':'',d.dragon?'اژدهای گرانی':'',d.bandits?'راهزنان':'',d.famine?'قحطی':''].filter(Boolean).map(t=>[t,'']);
   if(d.battle==='won')tags.push(['دشمن عقب رفت','ok']);$('#tags').replaceChildren(...tags.map(([t,c])=>{const s=document.createElement('span');s.textContent=t;s.className=c;return s}))}
@@ -469,18 +469,97 @@ function filmStep(dt){film.t+=dt;film.a+=dt*.12;const k=film.n?Math.min(1,film.i
 function endFilm(){if(!film)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});stages.forEach((s,i)=>s.g.visible=i<info.built);film=null;controls.enabled=true;document.body.classList.remove('film');camera.position.copy(over.p);controls.target.copy(over.t)}
 $('#filmBtn').onclick=startFilm;$('#filmEnd').onclick=endFilm;
 
+/* ---------- تالار بار: داخل کاخ ---------- */
+let hall=null,throneKing=null;
+const HALL={x:16.4,z0:-28.6,z1:22.4,cols:[],seat:{x:0,z:-25},door:{x:0,z:22}};
+const hallFloor=(x,z)=>Math.abs(x)<8.6?(z<-21?1.8:z<-19.6?1.2:z<-18.2?.6:0):0;
+const hallCan=(x,z)=>Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!(z<-18&&Math.abs(x)>=7.8)&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<1.25)&&!(Math.abs(x)<2.6&&z<-21.3)&&!(x<-3&&x>-5.9&&z<-22.3);
+function wallTex(w){return tex(512,640,(g,W,H)=>{g.fillStyle='#b9905f';g.fillRect(0,0,W,H);
+  for(let y=0;y<H;y+=20)for(let x=(y/20%2)*20-20;x<W;x+=40){g.fillStyle=`hsl(32,${rnd(34,46)}%,${rnd(48,58)}%)`;g.fillRect(x+1,y+1,38,18)}
+  const band=(y,h)=>{g.fillStyle='#14486e';g.fillRect(0,y,W,h);g.fillStyle='#d9a640';g.fillRect(0,y,W,5);g.fillRect(0,y+h-5,W,5);
+    for(let x=32;x<W;x+=64){const cy=y+h/2;g.fillStyle='#efe3c4';for(let i=0;i<12;i++){const a=i*Math.PI/6;g.beginPath();g.ellipse(x+Math.cos(a)*h*.2,cy+Math.sin(a)*h*.2,h*.13,h*.055,a,0,7);g.fill()}g.fillStyle='#e0a936';g.beginPath();g.arc(x,cy,h*.1,0,7);g.fill()}};
+  band(20,64);band(500,56);
+  g.fillStyle='#14486e';g.fillRect(96,130,320,330);g.strokeStyle='#d9a640';g.lineWidth=8;g.strokeRect(96,130,320,330);
+  // کماندارِ نیزه‌دار، به سبکِ آجر لعابدار شوش
+  const r=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b)},el=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()};
+  g.fillStyle='#d8a641';g.beginPath();g.moveTo(222,238);g.lineTo(292,238);g.lineTo(318,430);g.lineTo(204,430);g.fill();
+  for(let y=300;y<420;y+=34)for(let x=228;x<300;x+=30){el(x,y,7,7,'#14486e');el(x,y,3,3,'#efe3c4')}
+  r(226,232,64,62,'#efe3c4');r(222,292,72,14,'#7d2f23');el(256,208,22,26,'#8a5a38');el(262,228,20,22,'#241812');el(240,214,16,24,'#241812');r(232,172,48,18,'#d9a640');
+  r(312,160,8,280,'#d9a640');g.fillStyle='#efe3c4';g.beginPath();g.moveTo(316,136);g.lineTo(327,166);g.lineTo(305,166);g.fill();el(316,442,10,10,'#efe3c4');
+  r(280,262,38,16,'#efe3c4');r(216,430,38,14,'#7d2f23');r(276,430,38,14,'#7d2f23');
+  g.fillStyle='#d9a640';for(let x=0;x<W;x+=48){g.fillRect(x+4,610,40,30);g.fillRect(x+12,592,24,18);g.fillRect(x+18,578,12,14)}},w/10,1)}
+function buildHall(){hall=new THREE.Scene();hall.background=new THREE.Color(0x140d12);hall.fog=new THREE.Fog(0x2a1a16,45,110);
+  hall.add(new THREE.HemisphereLight(0xffe4bd,0x4a2c20,1.15));
+  {const env=new THREE.Scene();env.background=new THREE.Color(0x6a4a34);for(const[x,y,z,c]of[[0,6,0,0xfff0cc],[-6,2,2,0xffb866],[6,2,-2,0xffd9a0],[0,2,7,0xfff6e0]]){const m=new THREE.Mesh(new THREE.SphereGeometry(2,10,8),new THREE.MeshBasicMaterial({color:c}));m.position.set(x,y,z);env.add(m)}
+    const pm=new THREE.PMREMGenerator(renderer);hall.environment=pm.fromScene(env,.04).texture;hall.environmentIntensity=.7;pm.dispose()}
+  const d=new THREE.DirectionalLight(0xffd9a0,1.9);d.position.set(14,34,18);d.castShadow=true;d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-32,right:32,top:36,bottom:-36,near:5,far:90});hall.add(d);
+  const flat=(w,h,mat,x,y,z,rx,ry)=>{const m=mk(new THREE.PlaneGeometry(w,h),mat,x,y,z,hall);m.rotation.set(rx,ry,0);m.castShadow=false;return m};
+  const floor=tex(256,256,(g,W)=>{for(let i=0;i<4;i++)for(let j=0;j<4;j++){g.fillStyle=(i+j)%2?'#8d5a48':'#b98d68';g.fillRect(i*64,j*64,64,64);g.strokeStyle='#5a382c';g.lineWidth=2;g.strokeRect(i*64,j*64,64,64)}},5,7.5);
+  flat(36,54,M(0xffffff,{map:floor,roughness:.3,metalness:.12}),0,0,-3,-Math.PI/2,0);
+  const rug=tex(256,1024,(g,W,H)=>{g.fillStyle='#8e1f22';g.fillRect(0,0,W,H);for(const[k,c,w]of[[6,'#d9a640',12],[22,'#14486e',16],[40,'#efe3c4',6]]){g.strokeStyle=c;g.lineWidth=w;g.strokeRect(k,k,W-2*k,H-2*k)}
+    for(let y=110;y<H-80;y+=130){for(const[r,c]of[[46,'#d9a640'],[34,'#14486e'],[18,'#efe3c4'],[8,'#8e1f22']]){g.fillStyle=c;g.beginPath();g.moveTo(128,y-r);g.lineTo(128+r,y);g.lineTo(128,y+r);g.lineTo(128-r,y);g.fill()}}});
+  flat(7,40,M(0xffffff,{map:rug,roughness:.95}),0,.03,2,-Math.PI/2,0);
+  const side=M(0xffffff,{map:wallTex(54),roughness:.6}),end=M(0xffffff,{map:wallTex(36),roughness:.6});
+  flat(54,16,side,-18,8,-3,0,Math.PI/2);flat(54,16,side,18,8,-3,0,-Math.PI/2);flat(36,16,end,0,8,-30,0,0);flat(36,16,end,0,8,24,0,Math.PI);
+  flat(36,54,M(0x4a2c1c),0,16,-3,Math.PI/2,0);
+  for(let z=-27;z<=21;z+=6)box(36,.55,.8,M(0x6b3f22),0,15.7,z,hall).castShadow=false;
+  for(const x of[-13,-6.5,0,6.5,13]){box(.6,.4,54,M(0x6b3f22),x,15.45,-3,hall).castShadow=false;for(let z=-24;z<=18;z+=6)ball(.34,gold,x,15.2,z,hall,8)}
+  for(const x of[-13,-7,7,13])for(const z of[-14,-5,4,13]){column(x,z,11.5,hall);HALL.cols.push([x,z])}
+  // درِ بزرگ با لنگه‌های چوب سدر و گل‌میخ طلایی
+  for(const s of[-1,1]){box(3,9,.3,M(0x5a3018),s*1.55,4.5,23.8,hall);for(let y=1;y<9;y+=1.6)for(const k of[.5,2.5])ball(.17,gold,s*k,y,23.6,hall,8);box(.6,9.6,.7,light,s*3.4,4.8,23.7,hall)}box(7.6,.9,.8,gold,0,9.6,23.7,hall);
+  // سکوی سه‌پله
+  [[-18.2,.6],[-19.6,1.2],[-21,1.8]].forEach(([z,h])=>{box(17.2,.6,z+30,light,0,h-.3,(z-30)/2,hall);box(17.3,.08,.3,gold,0,h,z-.1,hall);box(7,.04,1.3,M(0x8e1f22),0,h+.02,z-.75,hall)});
+  for(const s of[-1,1])lion(s*9.6,-19,0,hall);
+  // تخت، زیرپایی و سایبان
+  const t=grp(0,1.8,-25,hall);
+  box(2.3,.22,1.8,gold,0,1.05,0,t);box(2.1,.14,1.5,M(0x8e1f22),0,1.2,0,t);box(2.3,3,.2,gold,0,2.6,-.9,t);box(1.7,2,.05,M(0x2670a8,{roughness:.5,emissive:0x0c2c48}),0,2.5,-.78,t);const em=ball(.34,gold,0,3,-.72,t,16);em.scale.z=.25;for(const s of[-1,1])box(.5,.16,.06,gold,s*.52,3,-.72,t).rotation.z=s*.18;for(let i=-2;i<=2;i++)ball(.08,gold,i*.3,1.75,-.72,t,8);
+  for(const x of[-1,1]){for(const z of[-.75,.75]){cyl(.1,.16,.95,gold,x,.55,z,t,8);ball(.17,gold,x,.12,z,t,8);ball(.14,gold,x,.62,z,t,8)}box(.2,.14,1.7,gold,x*1.12,1.95,0,t);cyl(.08,.08,.75,gold,x*1.12,1.55,.7,t,8);ball(.17,gold,x*1.12,1.98,.9,t,8);ball(.2,gold,x*1.05,4.2,-.9,t,8)}
+  box(1.5,.16,.75,gold,0,.22,.9,t);for(const x of[-.65,.65])cyl(.07,.1,.15,gold,x,.07,.9,t,8);
+  for(const x of[-3,3])for(const z of[-2,2]){cyl(.09,.11,6.6,gold,x,3.3,z,t,10);ball(.22,gold,x,6.7,z,t,8)}
+  box(6.6,.25,4.6,M(0x8e1f22),0,6.6,0,t);for(let x=-3;x<=3;x+=.5)for(const z of[-2.3,2.3])cone(.2,.55,(x*2)%2?gold:M(0x14486e),x,6.22,z,t,6).rotation.x=Math.PI;
+  const disc=ball(.55,M(0xf0c052,{metalness:.8,roughness:.25,emissive:0x5a3a00}),0,7.5,0,t,20);disc.scale.z=.35;for(const s of[-1,1])box(2.4,.34,.12,gold,s*1.6,7.45,0,t).rotation.z=s*.08;
+  // بخوردان‌ها
+  for(const s of[-1,1]){const g=grp(s*7.1,1.8,-22,hall);cone(.6,.9,gold,0,.45,0,g,16);cyl(.14,.14,1,gold,0,1.3,0,g,10);cyl(.55,.3,.35,gold,0,1.95,0,g,16);altar(s*11.5,-26.5,hall)}
+  for(const z of[-9.5,8.5])for(const s of[-1,1]){const g=grp(s*5,0,z,hall);cyl(.12,.3,2.2,gold,0,1.1,0,g,10);cyl(.5,.25,.3,gold,0,2.35,0,g,14);
+    const q=new THREE.Mesh(new THREE.ConeGeometry(.28,.9,9),flameMat(0xffa22e));q.position.y=2.9;g.add(q);const l=new THREE.PointLight(0xff9a40,14,20,1.8);l.position.y=3.2;g.add(l);fires.push({f:[q],l,g,s:rnd(0,9)})}
+  // درباریان
+  HALL.folk=[];
+  const man=(n,x,y,z,ry,who)=>{const g=grp(x,y,z,hall);g.rotation.y=ry;actor(g,n,1.45);if(who)HALL.folk.push({g,who})};
+  man('dabir',4,1.8,-22.6,-.55,'dabir');
+  for(const s of[-1,1]){man('guard',s*6.6,1.8,-25,-s*.35,'guard');man('guard',s*5.2,0,-15,-s*1.4,'guard');man('guard',s*5.2,0,0,-s*1.57,'guard');man('guard',s*4.6,0,19.5,-s*1.57+s*.3,'guard')}
+  man('noble',-9.8,0,-9,.9,'noble');man('mede',-10.6,0,-6.6,1.6,'mede');man('lady',9.8,0,-9,-.9,'lady');man('noble',10.4,0,8.5,-1.8,'noble');man('girl',-9.6,0,9,1.4,'girl');man('woman',-10.6,0,8,1.6,'lady');
+  // تخت کوچک ملکه
+  const q=grp(-4.4,1.8,-23.6,hall);q.rotation.y=.4;box(1.5,.18,1.3,gold,0,.95,0,q);box(1.4,.12,1.1,M(0x14486e),0,1.08,0,q);box(1.5,1.9,.16,gold,0,1.95,-.65,q);for(const x of[-.62,.62])for(const z of[-.5,.5])cyl(.07,.11,.9,gold,x,.45,z,q,8);box(1.1,.14,.6,gold,0,.22,1,q);
+  const qs=grp(0,0,0,q);sitOn(qs,'queen',1.14);HALL.folk.push({g:q,who:'queen'})}
+/* نشاندنِ یک نفر روی نشیمن */
+function sitOn(g,name,top){model(name).then(src=>{const m=cloneSkinned(src.scene);m.scale.setScalar(1.45);m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});
+  g.add(m);const mixer=new THREE.AnimationMixer(m);mixer.clipAction(THREE.AnimationClip.findByName(src.animations,'sit')).play();mixer.update(0);
+  g.updateWorldMatrix(true,true);const y=g.worldToLocal(m.getObjectByName('Bip01_Pelvis').getWorldPosition(V())).y;m.position.set(0,top+.16-y,-.05);actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
+const QUEEN=['ملکه: سرورم، خزانه‌ای که حساب دارد، خوابِ آرام دارد.','ملکه: امشب جشن است یا باز هم صرفه‌جویی؟ هر دو را بلدم.','ملکه: شاهِ خوب اول قرضش را می‌دهد، بعد کاخ می‌سازد.','ملکه: دبیر می‌گوید حساب‌ها مرتب است. من هم دیدم؛ تقریباً.'];
+const COURT={guard:['سرباز: درود بر شاه! تالار در امان است.','سرباز: کسی بی‌اجازه از این در نمی‌گذرد؛ قسط‌ها هم.'],noble:['بزرگ‌زاده: سرورم، از ساتراپ‌ها پیشکش رسیده.','بزرگ‌زاده: خرجِ کم‌تر، شکوهِ بیش‌تر.'],mede:['فرستادهٔ ماد: اسب‌های نیسایی آماده‌اند، سرورم.'],lady:['بانو: تالار امروز چه روشن است.'],girl:['کودک: من هم می‌خواهم روی تخت بنشینم!']};
+function enterHall(){const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:true,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
+function leaveHall(){const w=walk;standUp();w.inside=false;renderPass.scene=scene;Object.assign(w,{x:-4,z:-7,y:Y,yaw:Math.PI,pitch:.02})}
+function sitThrone(){walk.sitting=true;throneKing=grp(0,1.8,-25,hall);sitOn(throneKing,'king',1.27);const b=$('#bubble');b.textContent='دبیر: '+info.lines[0].t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',8000);walk.yaw=0}
+function standUp(){if(!walk?.sitting)return;walk.sitting=false;hall.remove(throneKing);const i=actors.findIndex(a=>a.g===throneKing);if(i>=0)actors.splice(i,1);throneKing=null;Object.assign(walk,{x:0,z:-21.8,y:1.8,yaw:Math.PI,pitch:0})}
+/* دکمهٔ کنشِ داخل تالار؛ برچسب و کار */
+function hallAction(){const w=walk;if(w.sitting)return['برخیز',standUp];const close=(x,z,d)=>Math.hypot(w.x-x,w.z-z)<d;
+  if(close(0,-20.8,1.8))return['بر تخت بنشین',sitThrone];
+  if(close(HALL.door.x,HALL.door.z,4.5))return['بیرون رفتن',leaveHall];
+  const p=HALL.folk.find(f=>close(f.g.position.x,f.g.position.z,3.4));if(!p)return null;
+  return[p.who==='dabir'?'حرف با دبیر':p.who==='queen'?'حرف با ملکه':'حرف بزن',()=>{const L=p.who==='dabir'?info.lines.map(l=>'دبیر: '+l.t):p.who==='queen'?QUEEN:COURT[p.who],b=$('#bubble');b.textContent=L[chatAt++%L.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)}]}
+
 /* قدم زدن */
 const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
 const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,43);add(4.5,10,37,43);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-9.5);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[34,20],[41,25],[33,31],[42,34]])add(x-2.5,x+2.5,z-2.3,z+2.3);if(b>=1)add(15,19,21,25);return L};
-function floorY(x,z){if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
+function floorY(x,z){if(walk?.inside)return hallFloor(x,z);if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
-  scribe.g.scale.setScalar(.34);walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
+  scribe.g.scale.setScalar(.34);royals.forEach(g=>g.visible=false);walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 const nearMe=(o,d=6)=>Math.hypot(o.position.x-walk.x,o.position.z-walk.z)<d&&Math.abs(o.position.y-walk.y)<3;
-const canGo=(x,z)=>{const w=walk;return Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
-function mount(h){const w=walk;w.h=h;w.x=h.g.position.x;w.z=h.g.position.z;w.y=floorY(w.x,w.z);w.head=h.g.rotation.y;w.yaw=w.head+Math.PI;w.pitch=.1;w.drag=0;w.cam=null;seat(h,'king');if(courtKing)courtKing.visible=false;camera.fov=55;camera.updateProjectionMatrix()}
-function dismount(){const w=walk;if(!w?.h)return;const h=w.h,sx=Math.cos(w.head),sz=-Math.sin(w.head);w.h=null;unseat(h);h.play('idle');if(courtKing)courtKing.visible=true;
+const canGo=(x,z)=>{const w=walk;if(w.inside)return hallCan(x,z)&&Math.abs(hallFloor(x,z)-w.y)<1;return Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
+function mount(h){const w=walk;w.h=h;w.x=h.g.position.x;w.z=h.g.position.z;w.y=floorY(w.x,w.z);w.head=h.g.rotation.y;w.yaw=w.head+Math.PI;w.pitch=.1;w.drag=0;w.cam=null;seat(h,'king');camera.fov=55;camera.updateProjectionMatrix()}
+function dismount(){const w=walk;if(!w?.h)return;const h=w.h,sx=Math.cos(w.head),sz=-Math.sin(w.head);w.h=null;unseat(h);h.play('idle');
   for(const s of[2.2,-2.2])if(canGo(w.x+sx*s,w.z+sz*s)){w.x+=sx*s;w.z+=sz*s;break}w.pitch=.02;camera.fov=62;camera.updateProjectionMatrix()}
 function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   if(m>.12){const f=-w.my,r=w.mx,dx=-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r,dz=-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r,want=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(want-w.head),Math.cos(want-w.head));
@@ -491,16 +570,18 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   h.g.position.set(w.x,w.y,w.z);h.g.rotation.y=w.head;
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
-function endWalk(){if(!walk)return;dismount();scribe.g.scale.setScalar(1);walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
-function walkStep(dt){const w=walk,hi=$('#hi');if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
+function endWalk(){if(!walk)return;standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();scribe.g.scale.setScalar(1);walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function walkStep(dt){const w=walk,hi=$('#hi');if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=canGo;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
   camera.position.set(w.x,w.y+2.6+Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.09,w.z);camera.rotation.set(w.pitch,w.yaw,0,'YXZ');
+  if(w.inside){const act=hallAction();hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
+  if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
   w.who=nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null;
   hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
-$('#hi').onclick=()=>{if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
-$('#walkBtn').onclick=startWalk;$('#leave').onclick=endWalk;
+$('#hi').onclick=()=>{if(walk.inside)return hallAction()?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+$('#walkBtn').onclick=startWalk;$('#hallBtn').onclick=()=>{startWalk();if(walk)enterHall()};$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
   const stop=()=>{id=null;if(walk){walk.mx=walk.my=0}nub.style.transform=''};
