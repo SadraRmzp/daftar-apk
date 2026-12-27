@@ -102,21 +102,24 @@ export function makeNature({renderer,scene,ground,sunDir}){
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0'));s.vertexShader='uniform float time;\n'+s.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.9;transformed.x+=sin(time*1.6+ph)*position.y*position.y*.06;transformed.z+=cos(time*1.2+ph)*position.y*position.y*.04;\n#endif')};return mat};
   const canvasTex=(w,h,draw)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=aniso;return t};
-  // کاج: شاخه‌های سوزنی روی چند طبقه
-  const needle=canvasTex(256,256,(g,w,h)=>{g.lineCap='round';const br=(x0,y0,x1,y1)=>{g.strokeStyle='#4a3320';g.lineWidth=4;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
-      for(let i=0;i<150;i++){const t=R(),x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,a=Math.atan2(y1-y0,x1-x0)+(R()<.5?1:-1)*rr(.5,1.2),l=rr(14,30)*(1-t*.5);g.strokeStyle=`rgb(${rr(30,70)|0},${rr(80,140)|0},${rr(40,66)|0})`;g.lineWidth=5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke()}};
-    br(4,128,250,128);for(let i=1;i<11;i++){const x=i*22-14;br(x,128,x+44,128-rr(30,74)*(1-i/10));br(x,128,x+44,128+rr(30,74)*(1-i/10))}});
+  // کاج: شاخه‌های سوزنیِ خمیده روی چند طبقه
+  const needle=new THREE.TextureLoader().load('alley/pine.png');needle.colorSpace=THREE.SRGBColorSpace;needle.anisotropy=aniso;
   const trunk=new THREE.CylinderGeometry(.05,.2,6.4,7);trunk.translate(0,3.2,0);
-  const cards=[];for(let t=0;t<9;t++){const y=1.5+t*.66,r=2.3*(1-t/11),k=5;for(let i=0;i<k;i++){const q=new THREE.PlaneGeometry(r,r*.95);q.translate(r/2,0,0);q.rotateX(-Math.PI/2+rr(-.25,.25));q.rotateZ(-.3);q.rotateY(i/k*6.283+t*1.9);q.translate(0,y+rr(-.12,.12),0);cards.push(q)}}
-  const tip=new THREE.PlaneGeometry(1.5,1.1);tip.rotateZ(Math.PI/2);tip.translate(0,7.2,0);const tip2=tip.clone().rotateY(Math.PI/2);cards.push(tip,tip2);
+  const cards=[];
+  const shade=(q,f)=>{const p=q.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)c.fill(f(i),i*3,i*3+3);q.setAttribute('color',new THREE.BufferAttribute(c,3));return q};
+  const branch=(y,L,yaw,pitch,roll)=>{const q=new THREE.PlaneGeometry(L,L*.62,2,1);q.translate(L/2,0,0);q.rotateX(-Math.PI/2+roll);const p=q.attributes.position,along=[];
+    for(let i=0;i<p.count;i++){const u=p.getX(i)/L;along.push(u);p.setY(i,p.getY(i)-L*.22*u*u)}
+    q.rotateZ(pitch);q.rotateY(yaw);q.translate(0,y,0);cards.push(shade(q,i=>.55+.6*along[i]))};
+  for(let t=0;t<11;t++){const y=1.5+t*.53,r=2.5*(1-t/13),k=6;for(let i=0;i<k;i++)branch(y+rr(-.15,.15),r*rr(.82,1.12),i/k*6.283+t*2.4+rr(-.25,.25),t/11*.45-.06+rr(-.1,.1),rr(-.75,.75))}
+  for(let i=0;i<4;i++){const q=new THREE.PlaneGeometry(1.7,1);q.rotateZ(Math.PI/2);q.translate(0,7.3,0);q.rotateY(i*Math.PI/4);cards.push(shade(q,()=>1))}
   const leaves=mergeGeometries(cards);{const nr=leaves.attributes.normal,q=leaves.attributes.position;for(let i=0;i<q.count;i++){const v=new THREE.Vector3(q.getX(i),1.1,q.getZ(i)).normalize();nr.setXYZ(i,v.x,v.y,v.z)}}
-  const leafMat=wind(new THREE.MeshStandardMaterial({map:needle,alphaTest:.2,emissive:0x142808,side:THREE.DoubleSide,roughness:.85}));
+  const leafMat=wind(new THREE.MeshStandardMaterial({map:needle,vertexColors:true,alphaTest:.3,emissive:0x0d1c06,side:THREE.DoubleSide,roughness:.85}));
   const bark=new THREE.MeshStandardMaterial({map:tex('wood_c.jpg',true,[2,3]),roughness:1});
-  const trees=[];const tree=(x,z,s)=>{const t=R();trees.push({x,y:height(x,z)-.2,z,ry:R()*6.3,s,c:new THREE.Color().setHSL(.27+t*.05,.25,.78+R()*.22)})};
+  const trees=[];const pasture=(x,z)=>x>-104&&x<-81&&z>24&&z<104;
+  const tree=(x,z,s)=>{if(pasture(x,z))return;const t=R();trees.push({x,y:height(x,z)-.2,z,ry:R()*6.3,s,c:new THREE.Color().setHSL(.27+t*.05,.25,.78+R()*.22)})};
   for(let k=0;k<140&&trees.length<760;k++){const cx=rr(-230,230),cz=rr(-200,250);for(let i=0;i<14;i++){const x=cx+rr(-16,16),z=cz+rr(-16,16);if(free(x,z)&&height(x,z)<30&&height(x,z)>-1)tree(x,z,rr(.75,1.7))}}
   for(let z=-160;z<200;z+=5.5)for(const x of[rr(66,75),rr(91,99)])if(free(x+(x<83?-3:3),z)&&Math.abs(z-71)>9&&R()<.7)tree(x,z,rr(.7,1.35));
-  const core=new THREE.ConeGeometry(.8,5.2,11,4,true);core.translate(0,4.3,0);{const q=core.attributes.position;for(let i=0;i<q.count;i++){const k=.75+R()*.5;q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}}
-  scatter(core,new THREE.MeshStandardMaterial({color:0x385a2c,roughness:1,side:THREE.DoubleSide}),trees,false);scatter(leaves,leafMat,trees,true);scatter(trunk,bark,trees,false);
+  scatter(leaves,leafMat,trees,true);scatter(trunk,bark,trees,false);
   // علف و گل
   const blade=canvasTex(128,128,(g,w,h)=>{for(let i=0;i<70;i++){const x=rr(20,108),len=rr(40,122),bend=rr(-26,26);g.strokeStyle=`rgb(${rr(90,160)|0},${rr(130,175)|0},${rr(45,75)|0})`;g.lineWidth=rr(3,6);g.beginPath();g.moveTo(x,h);g.quadraticCurveTo(x,h-len*.6,x+bend,h-len);g.stroke()}});
   const tuftG=mergeGeometries([0,1,2].map(i=>{const q=new THREE.PlaneGeometry(1,.8);q.translate(0,.4,0);q.rotateY(i*Math.PI/3);return q}));{const nr=tuftG.attributes.normal;for(let i=0;i<nr.count;i++)nr.setXYZ(i,0,1,0)}

@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // دنیای بیرونِ دیوارِ کاخ: شهر، بازار، کشتزار، رود، کاروانسرا، آتشکده و پردیس
 import * as THREE from 'three';
 export function makeWorld({renderer,scene}){
@@ -18,7 +19,18 @@ export function makeWorld({renderer,scene}){
   const lathe=(pts,m,x,y,z,p,k=1)=>add(new THREE.LatheGeometry(pts.map(([r,h])=>new THREE.Vector2(r*k,h*k)),18),m,x,y,z,p);
   const grp=(x,z,p,ry=0)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;p.add(g);return g};
   const jar=(x,z,p,k=1)=>lathe([[0,0],[.25,.02],[.42,.35],[.36,.7],[.16,.88],[.22,1.02]],M.clay,x,0,z,p,k);
-  const cypress=(x,z,h,p)=>{cyl(.14,.2,1,M.wood,x,.5,z,p,6);lathe([[0,0],[.65,.1],[.95,.28],[.75,.55],[.4,.8],[0,1]],M.leaf,x,.7,z,p,1).scale.set(h*.16,h,h*.16)};
+  // سرو: شاخه‌های سوزنیِ رو به بالا دورِ یک تنهٔ دوکی‌شکل
+  let cypG=null,cypIn,cypMat,cypDark;
+  const cypressParts=()=>{if(cypG)return;const tex=new THREE.TextureLoader().load('alley/pine.png');tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+    const prof=t=>.155*Math.pow(Math.sin(Math.PI*Math.min(1,t*.86+.1)),.75)*(t>.8?1-(t-.8)*3.2:1),cards=[];
+    for(let i=0;i<170;i++){const t=.03+.9*(i/170),a=i*2.4,r=prof(t),q=new THREE.PlaneGeometry(.17,.085);q.translate(.075,0,0);q.rotateX((i%5-2)*.35);q.rotateZ(1.15+(i%7)*.05);q.rotateY(a);q.translate(Math.cos(a)*r*.62,t-.02,-Math.sin(a)*r*.62);
+      const p=q.attributes.position,n=q.attributes.normal;for(let k=0;k<p.count;k++){const v=new THREE.Vector3(p.getX(k),.06,p.getZ(k)).normalize();n.setXYZ(k,v.x,v.y,v.z)}cards.push(q)}
+    cypG=mergeGeometries(cards);cypIn=new THREE.LatheGeometry(Array.from({length:12},(_,i)=>new THREE.Vector2(Math.max(.001,prof(i/11)*.66),i/11*.96)),9);
+    cypMat=new THREE.MeshStandardMaterial({map:tex,alphaTest:.28,side:THREE.DoubleSide,color:0xb4c6a0,emissive:0x0a1606,roughness:.9});
+    cypMat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0','1.0'))};
+    cypDark=new THREE.MeshStandardMaterial({color:0x1f3318,roughness:1})};
+  const cypress=(x,z,h,p)=>{cypressParts();cyl(.14,.2,1,M.wood,x,.5,z,p,6);const g=new THREE.Group();g.position.set(x,.7,z);g.scale.setScalar(h);g.rotation.y=x*1.7+z;
+    for(const[geo,mat]of[[cypG,cypMat],[cypIn,cypDark]]){const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m)}p.add(g);return g};
   const paving=(x0,x1,z0,z1,p,m=M.cobble,y=.05)=>{const g=new THREE.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);worldUV(g,m);return add(g,m,(x0+x1)/2,y,(z0+z1)/2,p,false)};
 
   /* خانه: ازارهٔ سنگی، دیوارِ کاهگلی یا آجری، درِ چوبی، پنجرهٔ مشبک، تیرِ بام و کنگره. درِ خانه رو به +z */
