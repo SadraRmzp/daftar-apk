@@ -81,6 +81,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildAlley} from './alley.js';
 import {makeWorld} from './world.js';
+import {makeNature} from './nature.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -111,7 +112,11 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(450,32,24),new THREE.ShaderMat
 vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`uniform vec3 top,mid,low,sunDir,sunC;uniform float night,time;varying vec3 d;
 float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(vec3(i,1.)),h(vec3(i+vec2(1,0),1.)),f.x),mix(h(vec3(i+vec2(0,1),1.)),h(vec3(i+1.,1.)),f.x),f.y);}
+float cf(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*cn(p);p*=2.1;a*=.5;}return s;}
 void main(){float y=clamp(d.y,0.,1.);vec3 c=mix(low,mid,smoothstep(0.,.18,y));c=mix(c,top,smoothstep(.16,.6,y));
+{vec2 q=d.xz/(d.y+.16)*1.5+vec2(time*.008,0.);float k=cf(q),cl=smoothstep(.5,.76,k)*smoothstep(.02,.16,d.y);
+ vec3 cc=mix(low,vec3(1.),.55*(1.-night))*(1.-.25*smoothstep(.55,.85,cf(q*1.3+3.)))*(1.-.7*night);c=mix(c,cc,cl*.85);}
 float s=max(dot(d,sunDir),0.);c+=sunC*(pow(s,900.)*2.2+pow(s,24.)*.35);
 vec3 g=floor(d*190.);float st=step(.9965,h(g))*(.6+.4*sin(time*2.+h(g.yzx)*30.));c+=vec3(st)*night*smoothstep(.05,.3,y);
 gl_FragColor=vec4(c,1.);}`})));
@@ -133,11 +138,6 @@ function sbox(w,h,d,x,y,z,p){const side=(a)=>stoneMats[a+'/'+h]||(stoneMats[a+'/
 
 /* زمین و کوه */
 const ground=mk(new THREE.CircleGeometry(340,64),M(0xffffff,{map:tex(512,512,(g,w,h)=>{g.fillStyle='#b99271';g.fillRect(0,0,w,h);grain(g,w,h,9000,.18)},14,14)}),0,-.05,0);ground.rotation.x=-Math.PI/2;ground.castShadow=false;
-for(let i=0;i<64;i++){const a=i/64*Math.PI*2+rnd(-.05,.05),r=rnd(200,285),h=rnd(14,42),R=rnd(34,62);
-  const geo=new THREE.ConeGeometry(R,h,11,5),p=geo.attributes.position;for(let k=0;k<p.count;k++){const y=p.getY(k),x=p.getX(k),z=p.getZ(k),f=1+.3*Math.sin(x*.21+i)*Math.cos(z*.17+y*.3);p.setXYZ(k,x*f,y>h*.3?y*.72+Math.sin(x*.4+z*.33+i)*h*.09:y,z*f)}geo.computeVertexNormals();
-  const m=mk(geo,M(i%2?0x8a5a6c:0x9a6660,{flatShading:true}),Math.cos(a)*r,h/2-3,Math.sin(a)*r);m.rotation.y=rnd(0,3);m.castShadow=m.receiveShadow=false}
-for(let i=0;i<130;i++){const a=rnd(0,7),r=rnd(48,130);const x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<10&&z>35&&z<95)continue;/* راه دروازه باز بماند */if(z>38&&z<175&&Math.abs(x)<60||x<-52&&x>-115&&z>-70&&z<100||x>70&&x<135)continue;const m=mk(new THREE.DodecahedronGeometry(rnd(.3,1.6),0),M(0xa8744e,{flatShading:true}),x,.3,z);m.rotation.set(rnd(0,3),rnd(0,3),0)}
-
 /* قطعه‌ها */
 const fires=[],flags=[],people=[],waters=[],foliage=[];
 const smoke=[];
@@ -218,6 +218,7 @@ for(let i=0;i<70;i++){const a=rnd(0,7),r=rnd(8,90),g=grp(Math.cos(a)*r,0,Math.si
 /* مرحله‌ها */
 const Y=4,stages=[];
 const world=makeWorld({renderer,scene});
+const nature=makeNature({renderer,scene,ground,sunDir:V(-60,60,20).normalize()});
 // کوچهٔ نانوا، داخلِ خودِ شهر: از راهِ شاهی به سمتِ غرب
 const alleyW=buildAlley(renderer,true);alleyW.scene.position.set(-11,0,70);alleyW.scene.rotation.y=Math.PI/2;scene.add(alleyW.scene);
 /* نقشهٔ کوچک و نامِ جاها هنگام گشتن */
@@ -420,8 +421,9 @@ function firework(){const n=220,p=points(n,1.3,new THREE.Color().setHSL(Math.ran
 let nightT=0,stormK=0;
 const C=h=>new THREE.Color(h),mix=(a,b,t)=>C(a).lerp(C(b),t);
 function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);
-  skyU.top.value=sand(mix(0x233a7a,0x04051a,t));skyU.mid.value=sand(mix(0x8a5f9e,0x141a45,t));skyU.low.value=sand(mix(0xffc27a,0x3a2f5e,t));skyU.sunC.value=mix(0xffb45a,0x9fb8ff,t);skyU.night.value=(.2+.8*t)*(1-k);
-  scene.fog.color=sand(mix(0xc98a86,0x241f48,t));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=mix(0xffd2a0,0x8ea6ff,t);sun.intensity=(3.2-2.3*t)*(1-k*.35);sunBase.set(-60,38+t*30,-25+t*60);sun.position.copy(sunBase);for(const m of Object.values(alleyW.mats))if(m.lightMap)m.lightMapIntensity=Math.PI*(1.1-.8*t);hemi.color=mix(0xbfd0ff,0x4a5aa8,t);hemi.intensity=1.25-.65*t;
+  const day=(a,b,c)=>t<.45?mix(a,b,t/.45):mix(b,c,(t-.45)/.55);
+  skyU.top.value=sand(day(0x2f6fd0,0x233a7a,0x04051a));skyU.mid.value=sand(day(0x7fb6ee,0x8a5f9e,0x141a45));skyU.low.value=sand(day(0xe8e6da,0xffc27a,0x3a2f5e));skyU.sunC.value=day(0xfff0cc,0xffb45a,0x9fb8ff);skyU.night.value=(.2+.8*t)*(1-k);
+  scene.fog.color=sand(day(0xb9cde0,0xc98a86,0x241f48));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=day(0xfff0da,0xffd2a0,0x8ea6ff);sun.intensity=(3.2-2.3*t)*(1-k*.35);sunBase.set(-60,38+t*30,-25+t*60);nature.water.sunDir.value.copy(sunBase).normalize();nature.recapture();sun.position.copy(sunBase);for(const m of Object.values(alleyW.mats))if(m.lightMap)m.lightMapIntensity=Math.PI*(1.1-.8*t);hemi.color=mix(0xbfd0ff,0x4a5aa8,t);hemi.intensity=1.25-.65*t;
   bloom.strength=.26+.55*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
 
 /* ساختن صحنه از روی داده */
@@ -510,7 +512,7 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
   for(const a of actors)if(inScene(a.g))a.mixer.update(dt);
-  alleyW.update(dt,t,walk);
+  alleyW.update(dt,t,walk);nature.update(dt,t,scene.fog,skyU.night.value);
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*.45:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
@@ -664,7 +666,7 @@ const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,48);add(4.5,10,37,48);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-8);if(b>=11)for(const x of[-6.9,6.9])add(x-1.2,x+1.2,WZ+10,WZ+14);if(b>=12)add(-12,12,-45,-31);L.push(...world.walls);if(b>=3)L.push(...world.townWalls);if(b>=6)L.push(...world.stallWalls);if(b>=1)add(24,28,69,73);return L};
 function floorY(x,z){if(walk?.inside)return hallFloor(x,z);const wf=world.floor(x,z);if(wf)return wf;if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
-function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
+function startWalk(){if(hero){hero.d=null;hero.g.rotation.y=Math.PI}if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
   royals.forEach(g=>g.visible=false);walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 const nearMe=(o,d=6)=>Math.hypot(o.position.x-walk.x,o.position.z-walk.z)<d&&Math.abs(o.position.y-walk.y)<3;
 const canGo=(x,z)=>{const w=walk;if(w.inside)return hallCan(x,z)&&Math.abs(hallFloor(x,z)-w.y)<1;return Math.abs(x)<135&&z>-120&&z<172&&!(alleyW&&alleyW.blocked(x,z))&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
@@ -681,11 +683,28 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
 /* ---------- کوچهٔ نمونه ---------- */
-function endWalk(){if(!walk)return;sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
-function walkStep(dt){const w=walk,hi=$('#hi');if(w.inside){mapC.style.display=placeB.style.display='none';sunBack()}else{sunFollow();drawMap()}if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
+function endWalk(){if(!walk)return;hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+/* سوم‌شخص: خودِ شاه دیده می‌شود و دوربین از پشتِ سر دنبالش می‌رود */
+let hero=null;
+function makeHero(){const g=new THREE.Group();g.userData.dynamic=1;g.rotation.y=Math.PI;hero={g,acts:null,mixer:null,cur:'idle',d:null};
+  model('king').then(src=>{const m=cloneSkinned(src.scene);m.scale.setScalar(HUMAN*1.02);m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false}});g.add(m);
+    hero.mixer=new THREE.AnimationMixer(m);hero.acts={};for(const a of src.animations)hero.acts[a.name]=hero.mixer.clipAction(a);hero.acts[hero.cur].play()})}
+function heroPlay(n,sp){if(!hero.acts)return;if(!hero.acts[n])n='walk';if(hero.cur!==n){hero.acts[n].reset().play();hero.acts[hero.cur].crossFadeTo(hero.acts[n],.2,false);hero.cur=n}hero.acts[n].timeScale=sp}
+/* دوربین از دیوار رد نشود: از سرِ شاه به عقب جلو می‌رویم تا به مانع برسیم */
+function camClear(x,z){const w=walk;if(w.inside)return Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<.9);
+  return!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&!alleyW.blocked(x,z)}
+function chase(dt){const w=walk,back=w.inside?7.5:8.5,p=w.pitch,sx=Math.sin(w.yaw),cz=Math.cos(w.yaw);let d=.6;
+  while(d<back){const n=Math.min(back,d+.3);if(!camClear(w.x+sx*n,w.z+cz*n))break;d=n}
+  hero.d=hero.d==null||d<hero.d?d:hero.d+(d-hero.d)*Math.min(1,dt*3);const near=Math.max(0,1-hero.d/4);
+  camera.position.set(w.x+sx*hero.d,w.y+2.7-p*hero.d*.9+near*.5,w.z+cz*hero.d);camera.lookAt(w.x-sx*(1+near*3),w.y+2.05+p*4,w.z-cz*(1+near*3));
+  hero.g.visible=hero.d>1.1}
+function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?hall:scene;if(hero.g.parent!==sc){sc.add(hero.g);hero.d=null}
+  hero.g.visible=false;hero.mixer?.update(dt);const w=walk,hi=$('#hi');if(w.inside){mapC.style.display=placeB.style.display='none';sunBack()}else{sunFollow();drawMap()}if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}hero.g.position.set(w.x,w.y,w.z);if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const push=Math.min(1,Math.hypot(w.mx,w.my)),run=push>.75,sp=(push<.1?0:run?11:5)*dt/Math.max(push,.001),f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=canGo;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
-  camera.position.set(w.x,w.y+2.15+Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.09,w.z);camera.rotation.set(w.pitch,w.yaw,0,'YXZ');
+  hero.g.position.set(w.x,w.y,w.z);
+  if(push>.1){const want=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(want-hero.g.rotation.y),Math.cos(want-hero.g.rotation.y));hero.g.rotation.y+=diff*Math.min(1,dt*10);heroPlay(run?'run':'walk',run?(hero.acts?.run?1:2.6):2)}else heroPlay('idle',1);
+  chase(dt);
     if(w.inside){const act=hallAction();hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
   if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
   w.who=alleyW.nearW(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);

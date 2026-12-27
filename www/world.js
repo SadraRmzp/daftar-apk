@@ -38,7 +38,7 @@ export function makeWorld({renderer,scene}){
     for(const s of[-2.3,2.3]){lathe([[0,0],[.42,0],[.5,.35],[.4,.7],[.18,.86],[.26,.98]],M.burlap,s,0,.1,g)}return g}
 
   /* ---------- شهر، دو طرفِ راهِ شاهی ---------- */
-  const town=g=>{paving(-5,5,42,120,g);
+  const town=g=>{paving(-5,5,92,120,g);
     const H=[[-13,88,Math.PI/2],[-13,98,Math.PI/2,M.brick],[-13,108,Math.PI/2],[13,93,-Math.PI/2,M.brick],[13,103,-Math.PI/2],
       [-25,86,0],[-36,87,0,M.brick],[-25,101,Math.PI],[-36,100,Math.PI],[-50,72,Math.PI/2,M.brick],[-42,61,Math.PI/2],[-30,58,0],[25,100,Math.PI],[36,99,Math.PI,M.brick],[48,90,-Math.PI/2],[48,62,-Math.PI/2,M.brick]];
     H.forEach(([x,z,r,m],i)=>house(x,z,r,g,{m:m||M.plaster,h:4.2+(i%3)*.5,awn:i%3===0?(i%2?M.clothblue:M.clothred):null}));
@@ -50,7 +50,7 @@ export function makeWorld({renderer,scene}){
   /* ---------- بیرونِ شهر؛ همیشه هست ---------- */
   const land=new THREE.Group();scene.add(land);
   // رود و پل
-  paving(78,88,-170,170,land,M.water,.03);for(const x of[77.6,88.4])box(.9,.35,340,M.ashlar,x,.17,0,land,false);
+  
   for(let i=0;i<=8;i++){const x=76+i*1.75,y=.18+Math.sin(i/8*Math.PI)*1.3;box(1.8,.34,6.4,M.wood,x,y,71,land);for(const z of[68,74]){box(.18,1.1,.18,M.wood,x,y+.7,z,land);box(1.8,.14,.16,M.wood,x,y+1.2,z,land)}}
   paving(44,76,68.5,73.5,land);paving(90,120,68.5,73.5,land);
   // کاروانسرا: حیاطِ چهارگوش با ایوان‌های طاق‌دار، سرِ راهِ شاهی
@@ -73,9 +73,6 @@ export function makeWorld({renderer,scene}){
   for(let z=-20;z<=20;z+=5)for(const x of[-5,5])if(Math.abs(z)>2)cypress(x,z,6.5,pg);
   for(let i=0;i<260;i++){const x=(Math.random()<.5?-1:1)*(7+Math.random()*9),z=-22+Math.random()*44;add(new THREE.SphereGeometry(.14,6,4),flat([0xe8566d,0xffc94a,0xf2f0ff,0xa95bd1][i%4]),x,.2,z,pg,false)}
   paving(90,94,30,71,land);
-  // درخت‌های کنارِ رود و جاده
-  for(let z=-150;z<=150;z+=9){if(Math.abs(z-71)>7){cypress(74.5,z+Math.random()*3,5+Math.random()*2,land)}cypress(91.5+(z>0&&z<60?30:0),z,5+Math.random()*2,land)}
-
   const rect=(x,z,w,d)=>[x-w/2,x+w/2,z-d/2,z+d/2];
   const walls=[[78,88,-200,67.5],[78,88,74.5,200], // رود
     rect(-92,-59,34,34),rect(-109,-42,0.1,34),[-109,-95,-59,-25],[-89,-75,-59,-25], // تپه جز پلکان
