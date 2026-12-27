@@ -177,18 +177,16 @@ function actor(g,name,scale,clip='idle',speed=1){g.userData.dynamic=1;model(name
   const mixer=new THREE.AnimationMixer(m),a=mixer.clipAction(THREE.AnimationClip.findByName(src.animations,clip));a.timeScale=speed;a.time=Math.random()*a.getClip().duration;a.play();actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
 const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene||o===hall)return o===renderPass.scene}return false};
 /* اسب‌ها */
-const COATS={bay:[0x8a4a26,0x1c130e],chestnut:[0xb4622c,0x7a3a18],black:[0x3a302c,0x0e0b0a],grey:[0xf1ebdf,0xd9cfbd],gold:[0xe0ad62,0xf3e6c4],pied:[0xf1ebdf,0x2a1c14]};
 /* خط‌کشِ شهر: قدِ آدمِ بالغ ۲٫۲۵ واحد، یعنی هر متر ۱٫۲۵ واحد. همه‌چیز با همین سنجیده می‌شود */
-const HUMAN=1.25,SEAT=1.93,rideable=[],royals=[];
+const HUMAN=1.25,SEAT=2.06,rideable=[],royals=[];
+const coats={},coatLoader=new THREE.TextureLoader();
+function coatMat(coat,base){return coats[coat]||(coats[coat]=(()=>{const m=base.clone(),t=coatLoader.load('models/horse_'+coat+'.jpg');t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;m.map=t;return m})())}
 function horse(g,coat,clip='idle',speed=1){g.userData.dynamic=1;const h={g,rider:null,clip,speed,acts:null};
   h.play=(c,sp=1)=>{if(h.acts&&h.clip!==c){h.acts[c].reset().play();h.acts[h.clip].crossFadeTo(h.acts[c],.25,false)}h.clip=c;h.speed=sp;if(h.acts)h.acts[c].timeScale=sp};
   h.loaded=model('horse').then(src=>{g.clear();const m=cloneSkinned(src.scene);m.scale.setScalar(HUMAN);
-    m.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;const n=o.material.name;
-      if(n!=='coat'&&n!=='mane')return;o.material=o.material.clone();o.material.color.set(COATS[coat][n==='coat'?0:1]);
-      if(n==='coat'&&coat==='pied'&&o.geometry.attributes.color){o.geometry=o.geometry.clone();const q=o.geometry.attributes.position,c=o.geometry.attributes.color;
-        for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i);if(Math.sin(x*7+z*3.1+1)+Math.sin(z*5.3+y*2)+Math.sin(y*6.1-x*4)>.8)c.setXYZ(i,c.getX(i)*.22,c.getY(i)*.1,c.getZ(i)*.06)}}});
+    m.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;if(o.material.name==='coat')o.material=coatMat(coat,o.material)});
     g.add(m);const mixer=new THREE.AnimationMixer(m);h.acts={};for(const a of src.animations)h.acts[a.name]=mixer.clipAction(a);
-    const a=h.acts[h.clip];a.timeScale=h.speed;a.time=Math.random()*a.getClip().duration;a.play();h.spine=m.getObjectByName('spine');actors.push({g,mixer})}).catch(e=>console.warn('horse',e));
+    const a=h.acts[h.clip];a.timeScale=h.speed;a.time=Math.random()*a.getClip().duration;a.play();h.spine=m.getObjectByName('horse_Spine1');actors.push({g,mixer})}).catch(e=>console.warn('horse',e));
   return h}
 function seat(h,name,tint){const r=new THREE.Group();h.rider=r;
   Promise.all([h.loaded,model(name)]).then(([,src])=>{if(h.rider!==r||!h.spine)return;const m=cloneSkinned(src.scene);m.scale.setScalar(1.25);
