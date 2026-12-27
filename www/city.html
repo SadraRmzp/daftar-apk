@@ -67,7 +67,7 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 <body>
 <div id="load">سرزمین دارد بیدار می‌شود…</div>
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
-<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button><button id="hallBtn" style="display:none">🏛️ تالار شاه</button></div>
+<div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button><button id="alleyBtn">✨ کوچهٔ نمونه</button><button id="hallBtn" style="display:none">🏛️ تالار شاه</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
 <div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button></div>
 <div class="bottom">
@@ -79,6 +79,7 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {buildAlley} from './alley.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -173,7 +174,7 @@ const model=n=>models[n]||(models[n]=gltf.loadAsync('models/'+n+'.glb'));
 function actor(g,name,scale,clip='idle',speed=1){g.userData.dynamic=1;model(name).then(src=>{g.clear();const m=cloneSkinned(src.scene);m.scale.setScalar(scale);
   m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});g.add(m);
   const mixer=new THREE.AnimationMixer(m),a=mixer.clipAction(THREE.AnimationClip.findByName(src.animations,clip));a.timeScale=speed;a.time=Math.random()*a.getClip().duration;a.play();actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
-const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene||o===hall)return o===(walk?.inside?hall:scene)}return false};
+const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene||o===hall)return o===renderPass.scene}return false};
 /* اسب‌ها */
 const COATS={bay:[0x8a4a26,0x1c130e],chestnut:[0xb4622c,0x7a3a18],black:[0x3a302c,0x0e0b0a],grey:[0xf1ebdf,0xd9cfbd],gold:[0xe0ad62,0xf3e6c4],pied:[0xf1ebdf,0x2a1c14]};
 /* خط‌کشِ شهر: قدِ آدمِ بالغ ۲٫۲۵ واحد، یعنی هر متر ۱٫۲۵ واحد. همه‌چیز با همین سنجیده می‌شود */
@@ -636,11 +637,11 @@ const CHAT=['نانوا: سرورم، نان تازه! مجانی است... بر
 const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,48);add(4.5,10,37,48);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-8);if(b>=11)for(const x of[-6.9,6.9])add(x-1.2,x+1.2,WZ+10,WZ+14);if(b>=12)add(-12,12,-45,-31);if(b>=3)for(const[x,z]of[[30.5,19.5],[39.6,22.5],[30.5,33],[39.5,34]])add(x-3.4,x+3.4,z-3.1,z+3.1);if(b>=1)add(15,19,21,25);return L};
-function floorY(x,z){if(walk?.inside)return hallFloor(x,z);if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
+function floorY(x,z){if(walk?.alley)return 0;if(walk?.inside)return hallFloor(x,z);if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
   royals.forEach(g=>g.visible=false);walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 const nearMe=(o,d=6)=>Math.hypot(o.position.x-walk.x,o.position.z-walk.z)<d&&Math.abs(o.position.y-walk.y)<3;
-const canGo=(x,z)=>{const w=walk;if(w.inside)return hallCan(x,z)&&Math.abs(hallFloor(x,z)-w.y)<1;return Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
+const canGo=(x,z)=>{const w=walk;if(w.alley)return alley.can(x,z);if(w.inside)return hallCan(x,z)&&Math.abs(hallFloor(x,z)-w.y)<1;return Math.abs(x)<80&&z>-75&&z<90&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
 function mount(h){const w=walk;w.h=h;w.x=h.g.position.x;w.z=h.g.position.z;w.y=floorY(w.x,w.z);w.head=h.g.rotation.y;w.yaw=w.head+Math.PI;w.pitch=.1;w.drag=0;w.cam=null;seat(h,'king');camera.fov=55;camera.updateProjectionMatrix()}
 function dismount(){const w=walk;if(!w?.h)return;const h=w.h,sx=Math.cos(w.head),sz=-Math.sin(w.head);w.h=null;unseat(h);h.play('idle');
   for(const s of[2.2,-2.2])if(canGo(w.x+sx*s,w.z+sz*s)){w.x+=sx*s;w.z+=sz*s;break}w.pitch=.02;camera.fov=62;camera.updateProjectionMatrix()}
@@ -653,18 +654,24 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   h.g.position.set(w.x,w.y,w.z);h.g.rotation.y=w.head;
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
-function endWalk(){if(!walk)return;standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
-function walkStep(dt){const w=walk,hi=$('#hi');if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
+/* ---------- کوچهٔ نمونه ---------- */
+let alley=null,keep=null;
+function enterAlley(){if(walk)return;startWalk();if(!walk)return;alley=alley||buildAlley(renderer);Object.assign(walk,{alley:true,...alley.spawn});
+  keep={bloom:bloom.strength,exp:renderer.toneMappingExposure};renderPass.scene=alley.scene;bloom.strength=.12;renderer.toneMappingExposure=1.02;camera.near=.1;camera.fov=camera.aspect<.8?68:56;camera.updateProjectionMatrix();
+  const b=$('#bubble');b.textContent='در حال آماده‌سازیِ کوچه…';b.style.display='block';alley.ready.then(()=>b.style.display='none').catch(e=>{console.warn(e);b.textContent='کوچه بار نشد'})}
+function endWalk(){if(!walk)return;if(walk.alley){bloom.strength=keep.bloom;renderer.toneMappingExposure=keep.exp}standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function walkStep(dt){const w=walk,hi=$('#hi');if(w.alley)alley.update(dt,performance.now()/1000,w);if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const sp=13*dt,f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=canGo;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
   camera.position.set(w.x,w.y+2.15+Math.sin(w.n+=Math.hypot(dx,dz)*2.2)*.09,w.z);camera.rotation.set(w.pitch,w.yaw,0,'YXZ');
+  if(w.alley){const f=alley.near(w.x,w.z);w.who=f||null;hi.style.display=f?'block':'none';if(f)hi.textContent='حرف بزن';return}
   if(w.inside){const act=hallAction();hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
   if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
   w.who=nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null;
   hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
-$('#hi').onclick=()=>{if(walk.inside)return hallAction()?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
-$('#walkBtn').onclick=startWalk;$('#hallBtn').onclick=()=>{startWalk();if(walk)enterHall()};$('#leave').onclick=endWalk;
+$('#hi').onclick=()=>{if(walk.alley){const b=$('#bubble');if(!walk.who)return;b.textContent=walk.who.line();b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000);return}if(walk.inside)return hallAction()?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+$('#alleyBtn').onclick=enterAlley;$('#walkBtn').onclick=startWalk;$('#hallBtn').onclick=()=>{startWalk();if(walk)enterHall()};$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
   const stop=()=>{id=null;if(walk){walk.mx=walk.my=0}nub.style.transform=''};
