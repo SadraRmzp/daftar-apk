@@ -166,7 +166,7 @@ function previewData(kind){const base={history:STAGES.map((s,i)=>({name:s[0],dat
     empire:{seen:0,caravan:true,ambassador:true},war:{demon:3,army:5,creditors:3,dragon:'دلار',bandits:true,battle:'hurt',dusk:true,season:'autumn'},
     loot:{prizes:PRIZES.map(p=>p[0])},yalda:{festival:'yalda',night:true,season:'autumn'},nowruz:{festival:'nowruz',season:'spring',birthday:true},winter:{season:'winter',wizard:true}};
   const say={loot:'همهٔ غنیمت‌ها یک‌جا. در بازیِ خودت یکی‌یکی از صندوق درمی‌آیند.',start:'روز اول: برهوت، باد و من. همه‌چیز از همین‌جا شروع می‌شود.',village:'چاه داریم، گندم داریم، غرغرِ رعیت هم داریم.',empire:'این می‌تواند مالِ تو باشد. حدود دو ماه روزِ خوب و قسطِ سر وقت لازم دارد.',war:'اگر چند روز ولخرجی کنی و قسط عقب بیفتد، این شکلی می‌شود. تماشایش کن و نگذار.',yalda:FESTIVALS.yalda[3],nowruz:FESTIVALS.nowruz[3],winter:'زمستان است. جادوگرِ تخفیف هم سرما را بهانه کرده.'};
-  const x={...base,...P[kind]};x.history=x.history.slice(0,x.built);return{...x,preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
+  const x={...base,saved:64000000,ledger:{in:42000000,out:27500000,due:[{title:'قسط ۵ · وام نمونه',amount:3500000,days:3},{title:'اجاره',amount:12000000,days:18}]},...P[kind]};x.history=x.history.slice(0,x.built);return{...x,preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
 
 let cityBox=null,cityPreview='';
 function openCity(kind){if(cityBox)return;cityPreview=kind||'';cityBox=document.createElement('div');cityBox.className='cityview';
@@ -175,6 +175,8 @@ function closeCity(){if(!cityBox)return;cityBox.remove();cityBox=null;behind(!!$
 const cityWin=()=>cityBox?.querySelector('iframe').contentWindow;
 function sceneData(){if(cityPreview)return previewData(cityPreview);const d=cityData(),s={};
   for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','saved','seen','ambassador','wizard','caravan','birthday','festival','season','random','history','prizes','chests'])s[k]=d[k];
+  const j=jal(today()),m=d.own?monthData(j.y,j.m):{in:0,out:0};
+  s.ledger={in:m.in,out:m.out,due:d.own?upcoming(30).filter(x=>x.kind==='out').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6).map(x=>({title:x.title,amount:x.amount,days:daysTo(x.date)})):[]};
   return{...s,night:sky()==='night',dusk:sky()==='dusk'||sky()==='dawn',lines:dabirLines(d)}}
 function sendCity(){cityWin()?.postMessage({type:'city',...sceneData()},'*')}
 addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return;const m=e.data;

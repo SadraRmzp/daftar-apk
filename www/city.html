@@ -27,6 +27,7 @@ button{font:700 13px Vazirmatn,Tahoma;border-radius:12px;padding:8px 6px;cursor:
 .mode{display:none}body.film .bottom,body.film #tools,body.walk .bottom,body.walk #tools,body.walk .top{display:none}
 body.film #filmui{display:block}body.walk #walkui{display:block}
 #lifeui{position:fixed;top:58px;left:10px;display:flex;flex-direction:column;gap:7px}#lifeui button{flex:none;min-width:104px;padding:7px 10px;font-size:13px;background:#1c1533cc;border:1px solid #f1ce7b66}body.indoor #lifeui{display:none}
+#scroll{position:fixed;left:12px;right:12px;top:64px;max-width:430px;margin:auto;max-height:72vh;overflow:auto;z-index:8;padding:14px 16px;border-radius:12px;background:#f3e4c0;color:#3a2513;border:3px solid #b8873a;box-shadow:0 12px 40px #000b}#scroll[hidden]{display:none}#scroll h3{margin:6px 0;font-size:17px}#scroll .srow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #b8873a88;font-size:13px}#scroll .ok b{color:#2d6b35}#scroll .warn b{color:#a35d00}#scroll .bad b{color:#b02318}#scroll button{margin-top:10px;width:100%;background:#3a2513;color:#ffe3a0}
 #filmui{position:fixed;bottom:16px;left:12px;right:12px;max-width:500px;margin:auto;text-align:center}#cap{font:400 22px/1.7 Lalezar,Vazirmatn;color:#ffe2a3;text-shadow:0 2px 10px #000;margin-bottom:10px}
 #pad{position:fixed;left:22px;bottom:30px;width:120px;height:120px;border-radius:50%;background:#1c153388;border:2px solid #e9b949aa;touch-action:none}
 #nub{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:linear-gradient(#ffd778,#e2a53f)}
@@ -70,7 +71,7 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
 <div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button><button id="hallBtn" style="display:none">🏛️ تالار شاه</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
-<div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button><div id="lifeui"><button id="timeBtn"></button><button id="seasonBtn"></button><button id="partyBtn">🎉 جشن</button></div></div>
+<div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button><div id="lifeui"><button id="timeBtn"></button><button id="seasonBtn"></button><button id="partyBtn">🎉 جشن</button><button id="ledgerBtn">📜 دیوان</button></div></div>
 <div class="bottom">
   <div id="talk" role="status" aria-live="polite"><div id="who"><span>دبیر</span><small id="more"></small></div><div id="line"></div><div id="acts"></div></div>
   <div class="panel"><div class="row"><b id="next"></b><span id="count"></span></div><div class="bar"><i id="fill"></i></div></div>
@@ -87,6 +88,7 @@ import {makeAnimals} from './animals.js';
 import {makeBazaar} from './bazaar.js';
 import {makeInteriors} from './interiors.js';
 import {speak,hush} from './voice.js';
+import {makeLedger} from './ledger.js';
 import {makeLife,darkness} from './life.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
@@ -425,7 +427,7 @@ const booms=[];
 function firework(){const n=220,p=points(n,1.3,new THREE.Color().setHSL(Math.random(),.9,.62)),v=[],a=p.geometry.attributes.position,x=rnd(-28,28),y=rnd(20,36),z=rnd(-25,30);for(let i=0;i<n;i++){a.setXYZ(i,x,y,z);v.push(V(0,0,0).randomDirection().multiplyScalar(rnd(8,16)))}booms.push({p,v,t:0})}
 
 /* شب و روز */
-let nightT=0,stormK=0,sunX=-60,hour=12,season='summer',lastNight=null;
+let ledger=null,nightT=0,stormK=0,sunX=-60,hour=12,season='summer',lastNight=null;
 const C=h=>new THREE.Color(h),mix=(a,b,t)=>C(a).lerp(C(b),t);
 function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);
   const day=(a,b,c)=>t<.45?mix(a,b,t/.45):mix(b,c,(t-.45)/.55);
@@ -455,6 +457,7 @@ function clockStep(dt){if(!info)return;if(walk&&!walk.inside)hour=(hour+dt/20)%2
   const t=darkness(hour);if(Math.abs(t-nightT)>.025||(t!==nightT&&(t===0||t===1))){nightT=t;sunX=-70*Math.cos((Math.min(19,Math.max(5,hour))-5)/14*Math.PI);light_(nightT,stormK)}
   const night=nightT>.7;if(night!==lastNight){alleyW.night(night);bazaarLife?.night(night);for(const h of people)h.g.visible=!night;lastNight=night}
   const label=(nightT>.7?'🌙 ':nightT>.2?'🌅 ':'☀️ ')+fa(Math.floor(hour))+':'+fa(Math.floor(hour%1*6))+'۰';if($('#timeBtn').textContent!==label)$('#timeBtn').textContent=label}
+$('#ledgerBtn').onclick=()=>ledger?.open();
 $('#timeBtn').onclick=()=>{hour=[7,12,18.3,22].find(h=>h>hour+.2)??7};
 $('#seasonBtn').onclick=()=>{const k=Object.keys(SEASON_FA);setSeason(info,k[(k.indexOf(season)+1)%4]);$('#seasonBtn').textContent=SEASON_FA[season]};
 function festive(on){life_.celebrate(on);$('#partyBtn').textContent=on?'🎉 پایان جشن':'🎉 جشن';if(on&&nightT>.6)fw=6}
@@ -531,7 +534,7 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   if(intro>=0)life+=dt;
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
-  clockStep(dt);life_.update(dt,walk&&!walk.inside?walk:camera.position,nightT,info?.built||0,!!walk&&!walk.inside);
+  clockStep(dt);if(info)(ledger||=makeLedger({scene,walls:world.walls,horse,seat,say:t=>say(t),info:()=>info||{}})).update(dt);life_.update(dt,walk&&!walk.inside?walk:camera.position,nightT,info?.built||0,!!walk&&!walk.inside);
   for(const a of actors)if(inScene(a.g))a.mixer.update(dt);
   alleyW.update(dt,t,walk);animals.update(dt,camera.position);if(walk?.inside?.update)walk.inside.update(dt);else interiors.update(dt,walk&&!walk.inside?walk:camera.position);bazaarLife?.update(dt,walk&&!walk.inside?walk:camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*.45:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
@@ -711,7 +714,7 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
 /* ---------- کوچهٔ نمونه ---------- */
-function endWalk(){if(!walk)return;document.body.classList.remove('indoor');hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;walk.inside=false;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function endWalk(){if(!walk)return;ledger?.close();document.body.classList.remove('indoor');hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;walk.inside=false;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 /* سوم‌شخص: خودِ شاه دیده می‌شود و دوربین از پشتِ سر دنبالش می‌رود */
 let hero=null;
 function makeHero(){const g=new THREE.Group();g.userData.dynamic=1;g.rotation.y=Math.PI;hero={g,acts:null,mixer:null,cur:'idle',d:null};
@@ -736,7 +739,7 @@ function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?walk.inside.scene
     if(w.inside){const act=w.inside.action(w)||(w.inside.exit&&Math.abs(w.x)<2.2&&w.z>w.inside.exit-2.2?['بیرون رفتن',leaveRoom]:null);w.act=act;hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
   if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
   if(near2(w,-8.6,88,2.4)){w.who={who:'house',enter:1};hi.style.display='block';hi.textContent='ورود به خانهٔ بافنده';return}
-  w.who=interiors.near(w)||alleyW.nearW(w.x,w.z)||bazaarLife?.near(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
+  w.who=ledger?.near(w)||interiors.near(w)||alleyW.nearW(w.x,w.z)||bazaarLife?.near(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
   hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.label?w.who.label:w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
 const near2=(w,x,z,d)=>Math.hypot(w.x-x,w.z-z)<d&&w.y<1;
