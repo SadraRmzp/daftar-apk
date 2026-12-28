@@ -166,17 +166,28 @@ function previewData(kind){const base={history:STAGES.map((s,i)=>({name:s[0],dat
     empire:{seen:0,caravan:true,ambassador:true},war:{demon:3,army:5,creditors:3,dragon:'دلار',bandits:true,battle:'hurt',dusk:true,season:'autumn'},
     loot:{prizes:PRIZES.map(p=>p[0])},yalda:{festival:'yalda',night:true,season:'autumn'},nowruz:{festival:'nowruz',season:'spring',birthday:true},winter:{season:'winter',wizard:true}};
   const say={loot:'همهٔ غنیمت‌ها یک‌جا. در بازیِ خودت یکی‌یکی از صندوق درمی‌آیند.',start:'روز اول: برهوت، باد و من. همه‌چیز از همین‌جا شروع می‌شود.',village:'چاه داریم، گندم داریم، غرغرِ رعیت هم داریم.',empire:'این می‌تواند مالِ تو باشد. حدود دو ماه روزِ خوب و قسطِ سر وقت لازم دارد.',war:'اگر چند روز ولخرجی کنی و قسط عقب بیفتد، این شکلی می‌شود. تماشایش کن و نگذار.',yalda:FESTIVALS.yalda[3],nowruz:FESTIVALS.nowruz[3],winter:'زمستان است. جادوگرِ تخفیف هم سرما را بهانه کرده.'};
-  const x={...base,saved:64000000,ledger:{in:42000000,out:27500000,due:[{title:'قسط ۵ · وام نمونه',amount:3500000,days:3},{title:'اجاره',amount:12000000,days:18}]},...P[kind]};x.history=x.history.slice(0,x.built);return{...x,preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
+  const x={...base,game:{coins:600,owned:[],robe:'',done:[],streak:1,debt:{left:60,total:100}},saved:64000000,ledger:{in:42000000,out:27500000,due:[{title:'قسط ۵ · وام نمونه',amount:3500000,days:3},{title:'اجاره',amount:12000000,days:18}]},...P[kind]};x.history=x.history.slice(0,x.built);return{...x,preview:true,lines:[{t:'(نمایش) '+say[kind]}]}}
 
 let cityBox=null,cityPreview='';
 function openCity(kind){if(cityBox)return;cityPreview=kind||'';cityBox=document.createElement('div');cityBox.className='cityview';
   cityBox.innerHTML='<iframe title="سرزمین من" src="city.html"></iframe><button class="cityx" data-act="cityClose" aria-label="بستن">✕</button>';document.body.append(cityBox);behind(true);document.querySelector('.cityview').inert=false}
 function closeCity(){if(!cityBox)return;cityBox.remove();cityBox=null;behind(!!$('#lock'));render()}
 const cityWin=()=>cityBox?.querySelector('iframe').contentWindow;
+/* سکه و خرید: قیمت‌ها باید با ITEMS و MISSIONS در game.js یکی باشند */
+const SHOP={h_gold:200,h_grey:160,r_blue:80,r_green:80,r_white:100,r_gold:150,d_flowers:60,d_banners:50,d_fountain:120,d_lanterns:90,d_lions:200},MISSION={talk:10,ride:15,fire:10};
+const gameOf=c=>c?.game||{spent:0,bonus:0,owned:[],robe:'',done:[]};
+function gameData(d){const g=gameOf(state.city),dates=[...new Set(state.tx.map(t=>t.date))].filter(x=>x>=d.start&&x<=today()).sort();
+  let run=0,streakPay=0,prev='';for(const x of dates){run=prev&&dayAfter(prev,1)===x?run+1:1;if(run%3===0)streakPay+=40;prev=x}
+  const coins=Math.max(0,60+d.good*5+d.pays.length*15+d.questsWon*30+dates.length*2+streakPay+g.bonus-g.spent);
+  const owe=sum(state.debts.filter(x=>!x.done&&x.kind==='owe').map(x=>x.amount)),loans=state.loans.map(loanInfo);
+  const left=sum(loans.map(i=>i.leftPay))+owe,total=sum(loans.map(i=>i.leftPay+i.paidAmount))+owe;
+  const now=today()+':';
+  return{coins,owned:g.owned,robe:g.robe,done:g.done.filter(k=>k.startsWith(now)).map(k=>k.slice(now.length)),streak:prev&&prev>=dayAfter(today(),-1)?run:0,debt:{left,total}}}
 function sceneData(){if(cityPreview)return previewData(cityPreview);const d=cityData(),s={};
   for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','saved','seen','ambassador','wizard','caravan','birthday','festival','season','random','history','prizes','chests'])s[k]=d[k];
   const j=jal(today()),m=d.own?monthData(j.y,j.m):{in:0,out:0};
   s.ledger={in:m.in,out:m.out,due:d.own?upcoming(30).filter(x=>x.kind==='out').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6).map(x=>({title:x.title,amount:x.amount,days:daysTo(x.date)})):[]};
+  if(d.own)s.game=gameData(d);
   return{...s,night:sky()==='night',dusk:sky()==='dusk'||sky()==='dawn',lines:dabirLines(d)}}
 function sendCity(){cityWin()?.postMessage({type:'city',...sceneData()},'*')}
 addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return;const m=e.data;
@@ -188,6 +199,11 @@ addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return
   else if(m.type==='zero'){if(state.city&&!demo){state.city.zero[dayAfter(today(),-1)]=1;save();sendCity()}}
   else if(m.type==='accept'||m.type==='decline'){const d=cityData();if(state.city&&!demo&&d.offer){const{kind,cat,limit,start}=d.offer;
       if(m.type==='accept')state.city.quests=[...state.city.quests,{kind,cat,limit,start}].slice(-60);else state.city.skip=today();save();sendCity()}}
+  else if(m.type==='buy'||m.type==='equip'||m.type==='mission'){const d=cityData();if(!state.city||demo||!d.own)return;const g=gameOf(state.city),id=String(m.id);
+    if(m.type==='buy'){const price=SHOP[id];if(!price||g.owned.includes(id)||gameData(d).coins<price)return;state.city.game={...g,spent:g.spent+price,owned:[...g.owned,id],robe:id[0]==='r'?id:g.robe}}
+    else if(m.type==='equip'){if(id&&!g.owned.includes(id))return;state.city.game={...g,robe:id}}
+    else{const key=today()+':'+id;if(!MISSION[id]||g.done.includes(key))return;state.city.game={...g,bonus:g.bonus+MISSION[id],done:[...g.done,key].slice(-60)}}
+    save();sendCity()}
   else if(m.type==='chest'){const d=cityData();if(state.city&&!demo&&d.chests){const key=d.order[d.prizes.length];state.city.opened=d.prizes.length+1;save();
       const s=sceneData();s.lines=[{t:`از صندوق درآمد: ${PRIZES.find(p=>p[0]===key)[1]}! برو ببین کجا گذاشتمش.`},...s.lines];s.won=key;cityWin()?.postMessage({type:'city',...s},'*')}}
   else if(m.type==='quick'||m.type==='ask'||m.type==='guide'){closeCity();tab=m.type==='ask'?'ai':m.type==='guide'?'guide':'home';render();scrollTo(0,0);if(m.type==='quick')$('#quick')?.focus()}});
