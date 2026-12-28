@@ -174,7 +174,7 @@ function openCity(kind){if(cityBox)return;cityPreview=kind||'';cityBox=document.
 function closeCity(){if(!cityBox)return;cityBox.remove();cityBox=null;behind(!!$('#lock'));render()}
 const cityWin=()=>cityBox?.querySelector('iframe').contentWindow;
 function sceneData(){if(cityPreview)return previewData(cityPreview);const d=cityData(),s={};
-  for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','seen','ambassador','wizard','caravan','birthday','festival','season','random','history','prizes','chests'])s[k]=d[k];
+  for(const k of['own','built','have','need','next','title','pop','demon','army','creditors','dragon','bandits','battle','famine','fled','guards','finished','treasure','saved','seen','ambassador','wizard','caravan','birthday','festival','season','random','history','prizes','chests'])s[k]=d[k];
   return{...s,night:sky()==='night',dusk:sky()==='dusk'||sky()==='dawn',lines:dabirLines(d)}}
 function sendCity(){cityWin()?.postMessage({type:'city',...sceneData()},'*')}
 addEventListener('message',e=>{if(!cityBox||e.source!==cityWin()||!e.data)return;const m=e.data;

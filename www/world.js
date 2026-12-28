@@ -77,7 +77,7 @@ export function makeWorld({renderer,scene}){
   for(let i=0;i<20;i++){const h=(i+1)*.3;box(6,h,.75,M.ashlar,0,h/2,24.6-i*.72-.36,hg)}
   for(const a of[-4,4])for(const b of[-4,4])box(1.8,6,1.8,M.ashlar,a,9,b,hg);for(const[x,z,w,d]of[[0,-4,9.8,1.8],[0,4,9.8,1.8],[-4,0,1.8,6.2],[4,0,1.8,6.2]])box(w,1.2,d,M.brick,x,12.6,z,hg);
   const dome=add(worldUV(new THREE.SphereGeometry(5,24,12,0,Math.PI*2,0,Math.PI/2),M.brick),M.brick,0,13.2,0,hg);dome.scale.y=.75;
-  lathe([[0,0],[.9,0],[.5,.5],[.45,1.3],[1.1,1.7],[1.1,1.9],[0,1.9]],M.ashlar,0,6,0,hg);const flame=add(new THREE.ConeGeometry(.55,1.6,10),M.fire,0,8.7,0,hg,false);
+  lathe([[0,0],[.9,0],[.5,.5],[.45,1.3],[1.1,1.7],[1.1,1.9],[0,1.9]],M.ashlar,0,6,0,hg);const flame=null; // آتشِ زنده در interiors.js ساخته می‌شود
   paving(-95,-89,-17.4,20,land);paving(-95,-52,20,26,land);
   // پردیس: باغِ دیواردار با جوی آب، آن سوی رود
   const pg=grp(112,30,land);paving(-18,18,-24,24,pg,M.grass,.04);paving(-1.4,1.4,-23,23,pg,M.water,.08);paving(-17,17,-1.4,1.4,pg,M.water,.09);

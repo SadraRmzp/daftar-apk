@@ -84,6 +84,7 @@ import {makeWorld} from './world.js';
 import {makeNature} from './nature.js';
 import {makeAnimals} from './animals.js';
 import {makeBazaar} from './bazaar.js';
+import {makeInteriors} from './interiors.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -176,7 +177,7 @@ const model=n=>models[n]||(models[n]=gltf.loadAsync('models/'+n+'.glb'));
 function actor(g,name,scale,clip='idle',speed=1){g.userData.dynamic=1;model(name).then(src=>{g.clear();const m=cloneSkinned(src.scene);m.scale.setScalar(scale);
   m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});g.add(m);
   const mixer=new THREE.AnimationMixer(m),a=mixer.clipAction(THREE.AnimationClip.findByName(src.animations,clip));a.timeScale=speed;a.time=Math.random()*a.getClip().duration;a.play();actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
-const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===scene||o===hall)return o===renderPass.scene}return false};
+const inScene=o=>{for(;o;o=o.parent){if(!o.visible)return false;if(o.isScene)return o===renderPass.scene}return false};
 /* اسب‌ها */
 /* خط‌کشِ شهر: قدِ آدمِ بالغ ۲٫۲۵ واحد، یعنی هر متر ۱٫۲۵ واحد. همه‌چیز با همین سنجیده می‌شود */
 const HUMAN=1.25,SEAT=2.06,rideable=[],royals=[];
@@ -221,6 +222,7 @@ const nature=makeNature({renderer,scene,ground,sunDir:V(-60,60,20).normalize()})
 // کوچهٔ نانوا، داخلِ خودِ شهر: از راهِ شاهی به سمتِ غرب
 const alleyW=buildAlley(renderer,true);alleyW.scene.position.set(-11,0,70);alleyW.scene.rotation.y=Math.PI/2;scene.add(alleyW.scene);
 const animals=makeAnimals({scene,unit:HUMAN,free:(x,z)=>!alleyW.blocked(x,z)&&![...world.walls,...world.townWalls,...world.stallWalls].some(b=>x>b[0]-.5&&x<b[1]+.5&&z>b[2]-.5&&z<b[3]+.5)});
+const interiors=makeInteriors({renderer,scene,M:world.M,HILL:world.HILL,say:t=>say(t),info:()=>info||{}});
 /* نقشهٔ کوچک و نامِ جاها هنگام گشتن */
 const mapC=document.createElement('canvas'),placeB=document.createElement('div');mapC.width=mapC.height=260;
 mapC.style.cssText='position:fixed;top:10px;right:10px;width:118px;height:118px;border-radius:14px;border:2px solid #e9b949;display:none;z-index:5;pointer-events:none';
@@ -513,7 +515,7 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
   for(const a of actors)if(inScene(a.g))a.mixer.update(dt);
-  alleyW.update(dt,t,walk);animals.update(dt,camera.position);bazaarLife?.update(dt,walk&&!walk.inside?walk:camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
+  alleyW.update(dt,t,walk);animals.update(dt,camera.position);if(walk?.inside?.update)walk.inside.update(dt);else interiors.update(dt,walk&&!walk.inside?walk:camera.position);bazaarLife?.update(dt,walk&&!walk.inside?walk:camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*.45:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
@@ -635,6 +637,8 @@ function buildHall(){hall=new THREE.Scene();hall.background=new THREE.Color(0x14
   for(const s of[-1,1]){const g=grp(s*7.1,1.8,-22,hall);cone(.6,.9,gold,0,.45,0,g,16);cyl(.14,.14,1,gold,0,1.3,0,g,10);cyl(.55,.3,.35,gold,0,1.95,0,g,16);altar(s*11.5,-26.5,hall)}
   for(const z of[-9.5,8.5])for(const s of[-1,1]){const g=grp(s*5,0,z,hall);cyl(.12,.3,2.2,gold,0,1.1,0,g,10);cyl(.5,.25,.3,gold,0,2.35,0,g,14);
     const q=new THREE.Mesh(new THREE.ConeGeometry(.28,.9,9),flameMat(0xffa22e));q.position.y=2.9;g.add(q);const l=new THREE.PointLight(0xff9a40,14,20,1.8);l.position.y=3.2;g.add(l);fires.push({f:[q],l,g,s:rnd(0,9)})}
+  // درِ خزانه
+  box(.3,6,3.4,M(0x3a2010),-17.8,3,-2,hall);box(.6,.8,4.6,gold,-17.7,6.4,-2,hall);for(const s of[-1,1])box(.6,6.2,.6,light,-17.7,3.1,-2+s*2.1,hall);for(let y=1;y<6;y+=1.2)for(const k of[-1,-.35,.35,1])ball(.13,gold,-17.6,y,-2+k,hall,8);
   // درباریان
   HALL.folk=[];
   const man=(n,x,y,z,ry,who)=>{const g=grp(x,y,z,hall);g.rotation.y=ry;actor(g,n,HUMAN*1.04);if(who)HALL.folk.push({g,who})};
@@ -650,7 +654,11 @@ function sitOn(g,name,top){model(name).then(src=>{const m=cloneSkinned(src.scene
   g.updateWorldMatrix(true,true);const y=g.worldToLocal(m.getObjectByName('Bip01_Pelvis').getWorldPosition(V())).y;m.position.set(0,top+.16-y,-.05);actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
 const QUEEN=['ملکه: سرورم، خزانه‌ای که حساب دارد، خوابِ آرام دارد.','ملکه: امشب جشن است یا باز هم صرفه‌جویی؟ هر دو را بلدم.','ملکه: شاهِ خوب اول قرضش را می‌دهد، بعد کاخ می‌سازد.','ملکه: دبیر می‌گوید حساب‌ها مرتب است. من هم دیدم؛ تقریباً.'];
 const COURT={guard:['سرباز: درود بر شاه! تالار در امان است.','سرباز: کسی بی‌اجازه از این در نمی‌گذرد؛ قسط‌ها هم.'],noble:['بزرگ‌زاده: سرورم، از ساتراپ‌ها پیشکش رسیده.','بزرگ‌زاده: خرجِ کم‌تر، شکوهِ بیش‌تر.'],mede:['فرستادهٔ ماد: اسب‌های نیسایی آماده‌اند، سرورم.'],lady:['بانو: تالار امروز چه روشن است.'],girl:['کودک: من هم می‌خواهم روی تخت بنشینم!']};
-function enterHall(){const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:true,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
+function say(t,ms=6500){const b=$('#bubble');b.textContent=t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',ms)}
+const hallRoom={get scene(){return hall},floor:hallFloor,can:hallCan,cam:(x,z)=>Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<.9),action:()=>hallAction()};
+function enterRoom(name,from){const w=walk,r=interiors.open(name);Object.assign(w,{back:from,inside:r,x:0,z:name==='house'?4.2:5.6,y:0,yaw:0,pitch:.04});renderPass.scene=r.scene;hero.d=null;$('#bubble').style.display='none'}
+function leaveRoom(){const w=walk,b=w.back;Object.assign(w,b);hero.d=null;renderPass.scene=b.inside?b.inside.scene:scene;$('#bubble').style.display='none'}
+function enterHall(){const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:hallRoom,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
 function leaveHall(){const w=walk;standUp();w.inside=false;renderPass.scene=scene;Object.assign(w,{x:-4,z:-7,y:Y,yaw:Math.PI,pitch:.02})}
 function sitThrone(){walk.sitting=true;throneKing=grp(0,1.8,-25,hall);sitOn(throneKing,'king',1.27);const b=$('#bubble');b.textContent='دبیر: '+info.lines[0].t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',8000);walk.yaw=0}
 function standUp(){if(!walk?.sitting)return;walk.sitting=false;hall.remove(throneKing);const i=actors.findIndex(a=>a.g===throneKing);if(i>=0)actors.splice(i,1);throneKing=null;Object.assign(walk,{x:0,z:-21.8,y:1.8,yaw:Math.PI,pitch:0})}
@@ -658,6 +666,7 @@ function standUp(){if(!walk?.sitting)return;walk.sitting=false;hall.remove(thron
 function hallAction(){const w=walk;if(w.sitting)return['برخیز',standUp];const close=(x,z,d)=>Math.hypot(w.x-x,w.z-z)<d;
   if(close(0,-20.8,1.8))return['بر تخت بنشین',sitThrone];
   if(close(HALL.door.x,HALL.door.z,4.5))return['بیرون رفتن',leaveHall];
+  if(close(-15.6,-2,2.6))return['ورود به خزانه',()=>enterRoom('treasury',{inside:hallRoom,x:-14.4,z:-2,y:0,yaw:-Math.PI/2,pitch:.04})];
   const p=HALL.folk.find(f=>close(f.g.position.x,f.g.position.z,3.4));if(!p)return null;
   return[p.who==='dabir'?'حرف با دبیر':p.who==='queen'?'حرف با ملکه':'حرف بزن',()=>{const L=p.who==='dabir'?info.lines.map(l=>'دبیر: '+l.t):p.who==='queen'?QUEEN:COURT[p.who],b=$('#bubble');b.textContent=L[chatAt++%L.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)}]}
 
@@ -666,11 +675,11 @@ const CHAT=['نانوا: سرورم، نان تازه! مجانی است... بر
 const solid=()=>{const b=info.built,L=[];const add=(x1,x2,z1,z2)=>L.push([x1,x2,z1,z2]);
   if(b>=7){add(-47,-9.5,38,42);add(9.5,47,38,42);add(-10,-4.5,37,48);add(4.5,10,37,48);add(-48,-44,-52,42);add(44,48,-52,42);add(-48,48,-52,-48)}
   if(b>=10)add(-13,5,-21,-8);if(b>=11)for(const x of[-6.9,6.9])add(x-1.2,x+1.2,WZ+10,WZ+14);if(b>=12)add(-12,12,-45,-31);L.push(...world.walls);if(b>=3)L.push(...world.townWalls);if(b>=6)L.push(...world.stallWalls);if(b>=1)add(24,28,69,73);return L};
-function floorY(x,z){if(walk?.inside)return hallFloor(x,z);const wf=world.floor(x,z);if(wf)return wf;if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
+function floorY(x,z){if(walk?.inside)return walk.inside.floor(x,z);const wf=world.floor(x,z);if(wf)return wf;if(info.built<8)return 0;if(Math.abs(x)<23&&z>-21&&z<13)return Y;if(Math.abs(x)<6&&z>=13&&z<23)return Y*(23-z)/10;return 0}
 function startWalk(){if(hero){hero.d=null;hero.g.rotation.y=Math.PI}if(!info||walk)return;anim.splice(0).forEach(a=>{a.o.scale.copy(a.scale);a.o.position.y=a.y;a.o.visible=true});userMoved=true;intro=1;controls.enabled=false;document.body.classList.add('walk');
   royals.forEach(g=>g.visible=false);walk={x:0,z:58,yaw:0,pitch:.02,y:0,mx:0,my:0,walls:solid(),n:0};camera.fov=62;camera.near=.3;camera.updateProjectionMatrix()}
 const nearMe=(o,d=6)=>Math.hypot(o.position.x-walk.x,o.position.z-walk.z)<d&&Math.abs(o.position.y-walk.y)<3;
-const canGo=(x,z)=>{const w=walk;if(w.inside)return hallCan(x,z)&&Math.abs(hallFloor(x,z)-w.y)<1;return Math.abs(x)<135&&z>-120&&z<172&&!(alleyW&&alleyW.blocked(x,z))&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
+const canGo=(x,z)=>{const w=walk;if(w.inside)return w.inside.can(x,z)&&Math.abs(w.inside.floor(x,z)-w.y)<1;return Math.abs(x)<135&&z>-120&&z<172&&!(alleyW&&alleyW.blocked(x,z))&&!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&floorY(x,z)-w.y<1.2&&w.y-floorY(x,z)<1.2};
 function mount(h){const w=walk;w.h=h;w.x=h.g.position.x;w.z=h.g.position.z;w.y=floorY(w.x,w.z);w.head=h.g.rotation.y;w.yaw=w.head+Math.PI;w.pitch=.1;w.drag=0;w.cam=null;seat(h,'king');camera.fov=55;camera.updateProjectionMatrix()}
 function dismount(){const w=walk;if(!w?.h)return;const h=w.h,sx=Math.cos(w.head),sz=-Math.sin(w.head);w.h=null;unseat(h);h.play('idle');
   for(const s of[2.2,-2.2])if(canGo(w.x+sx*s,w.z+sz*s)){w.x+=sx*s;w.z+=sz*s;break}w.pitch=.02;camera.fov=62;camera.updateProjectionMatrix()}
@@ -684,7 +693,7 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
 /* ---------- کوچهٔ نمونه ---------- */
-function endWalk(){if(!walk)return;hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function endWalk(){if(!walk)return;hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;walk.inside=false;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 /* سوم‌شخص: خودِ شاه دیده می‌شود و دوربین از پشتِ سر دنبالش می‌رود */
 let hero=null;
 function makeHero(){const g=new THREE.Group();g.userData.dynamic=1;g.rotation.y=Math.PI;hero={g,acts:null,mixer:null,cur:'idle',d:null};
@@ -692,26 +701,28 @@ function makeHero(){const g=new THREE.Group();g.userData.dynamic=1;g.rotation.y=
     hero.mixer=new THREE.AnimationMixer(m);hero.acts={};for(const a of src.animations)hero.acts[a.name]=hero.mixer.clipAction(a);hero.acts[hero.cur].play()})}
 function heroPlay(n,sp){if(!hero.acts)return;if(!hero.acts[n])n='walk';if(hero.cur!==n){hero.acts[n].reset().play();hero.acts[hero.cur].crossFadeTo(hero.acts[n],.2,false);hero.cur=n}hero.acts[n].timeScale=sp}
 /* دوربین از دیوار رد نشود: از سرِ شاه به عقب جلو می‌رویم تا به مانع برسیم */
-function camClear(x,z){const w=walk;if(w.inside)return Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<.9);
+function camClear(x,z){const w=walk;if(w.inside)return w.inside.cam(x,z);
   return!w.walls.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3])&&!alleyW.blocked(x,z)}
-function chase(dt){const w=walk,back=w.inside?7.5:8.5,p=w.pitch,sx=Math.sin(w.yaw),cz=Math.cos(w.yaw);let d=.6;
+function chase(dt){const w=walk,back=w.inside?(w.inside===hallRoom?7.5:5.6):8.5,p=w.pitch,sx=Math.sin(w.yaw),cz=Math.cos(w.yaw);let d=.6;
   while(d<back){const n=Math.min(back,d+.3);if(!camClear(w.x+sx*n,w.z+cz*n))break;d=n}
   hero.d=hero.d==null||d<hero.d?d:hero.d+(d-hero.d)*Math.min(1,dt*3);const near=Math.max(0,1-hero.d/4);
   camera.position.set(w.x+sx*hero.d,w.y+2.7-p*hero.d*.9+near*.5,w.z+cz*hero.d);camera.lookAt(w.x-sx*(1+near*3),w.y+2.05+p*4,w.z-cz*(1+near*3));
   hero.g.visible=hero.d>1.1}
-function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?hall:scene;if(hero.g.parent!==sc){sc.add(hero.g);hero.d=null}
+function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?walk.inside.scene:scene;if(hero.g.parent!==sc){sc.add(hero.g);hero.d=null}
   hero.g.visible=false;hero.mixer?.update(dt);const w=walk,hi=$('#hi');if(w.inside){mapC.style.display=placeB.style.display='none';sunBack()}else{sunFollow();drawMap()}if(w.sitting){const a=Math.max(-.7,Math.min(.7,w.yaw)),d=camera.aspect<.8?8.2:7;camera.position.set(Math.sin(a)*d,5.2+w.pitch*4,-25+Math.cos(a)*d);camera.lookAt(0,3.9,-25);hi.style.display='block';hi.textContent='برخیز';return}hero.g.position.set(w.x,w.y,w.z);if(w.h){rideStep(dt);w.who='off';hi.style.display='block';hi.textContent='پیاده شو';return}const push=Math.min(1,Math.hypot(w.mx,w.my)),run=push>.75,sp=(push<.1?0:run?11:5)*dt/Math.max(push,.001),f=-w.my,r=w.mx,dx=(-Math.sin(w.yaw)*f+Math.cos(w.yaw)*r)*sp,dz=(-Math.cos(w.yaw)*f-Math.sin(w.yaw)*r)*sp;
   const can=canGo;
   if(can(w.x+dx,w.z))w.x+=dx;if(can(w.x,w.z+dz))w.z+=dz;w.y=floorY(w.x,w.z);
   hero.g.position.set(w.x,w.y,w.z);
   if(push>.1){const want=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(want-hero.g.rotation.y),Math.cos(want-hero.g.rotation.y));hero.g.rotation.y+=diff*Math.min(1,dt*10);heroPlay(run?'run':'walk',run?(hero.acts?.run?1:2.6):2)}else heroPlay('idle',1);
   chase(dt);
-    if(w.inside){const act=hallAction();hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
+    if(w.inside){const act=w.inside.action(w)||(w.inside.exit&&Math.abs(w.x)<2.2&&w.z>w.inside.exit-2.2?['بیرون رفتن',leaveRoom]:null);w.act=act;hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
   if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
-  w.who=alleyW.nearW(w.x,w.z)||bazaarLife?.near(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
-  hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.play?'سوار شو':'حرف بزن'}
+  if(near2(w,-8.6,88,2.4)){w.who={who:'house',enter:1};hi.style.display='block';hi.textContent='ورود به خانهٔ بافنده';return}
+  w.who=interiors.near(w)||alleyW.nearW(w.x,w.z)||bazaarLife?.near(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
+  hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.label?w.who.label:w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
-$('#hi').onclick=()=>{if(walk.who?.line){const b=$('#bubble');b.textContent=walk.who.line();b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000);return}if(walk.inside)return hallAction()?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+const near2=(w,x,z,d)=>Math.hypot(w.x-x,w.z-z)<d&&w.y<1;
+$('#hi').onclick=()=>{if(walk.who?.line){const t=walk.who.line();if(t)say(t);return}if(!walk.inside&&walk.who?.enter)return enterRoom('house',{inside:false,x:-8.4,z:88,y:0,yaw:-Math.PI/2,pitch:.02});if(walk.inside)return walk.act?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
 $('#walkBtn').onclick=startWalk;$('#hallBtn').onclick=()=>{startWalk();if(walk)enterHall()};$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
