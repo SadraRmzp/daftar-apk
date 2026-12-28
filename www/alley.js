@@ -64,11 +64,13 @@ export function buildAlley(renderer,world){
   const blocked=(x,z)=>{const q=at(x,z),X=q.x/S,y=-q.z/S;if(y<-4||y>23.4||X<-5.5||X>2.8)return false;
     return(Math.abs(X)>1.95&&!(y>21.6&&Math.abs(X)<1.3))||(X<-1.4&&y>6.9&&y<11.3)||(X>1.05&&y>10&&y<14.9)||(X>1.4&&y>4.7&&y<6.4)||(y>21.6&&Math.abs(X)>1.3)};
   return{scene,ready,folk,blocked,mats,
-    nearW(x,z){const f=folk.find(f=>{f.g.getWorldPosition(v);return Math.hypot(v.x-x,v.z-z)<3.4});return f&&{who:f.who,line:()=>{f.say();return LINES[f.who][n++%LINES[f.who].length]}}},
-    can:(x,z)=>can(x/S,-z/S)&&!folk.some(f=>Math.hypot(f.g.position.x-x,f.g.position.z-z)<.65),
+    nearW(x,z){const f=folk.find(f=>{if(!f.g.visible)return false;f.g.getWorldPosition(v);return Math.hypot(v.x-x,v.z-z)<3.4});return f&&{who:f.who,line:()=>{f.say();return LINES[f.who][n++%LINES[f.who].length]}}},
+    can:(x,z)=>can(x/S,-z/S)&&!folk.some(f=>f.g.visible&&Math.hypot(f.g.position.x-x,f.g.position.z-z)<.65),
     floor:()=>0,
     spawn:{x:P(.3,0).x,z:P(.3,1.2).z,y:0,yaw:.06,pitch:.02},
-    near(x,z){const f=folk.find(f=>Math.hypot(f.g.position.x-x,f.g.position.z-z)<3.4);return f&&{who:f.who,line:()=>{f.say();return LINES[f.who][n++%LINES[f.who].length]}}},
+    near(x,z){const f=folk.find(f=>f.g.visible&&Math.hypot(f.g.position.x-x,f.g.position.z-z)<3.4);return f&&{who:f.who,line:()=>{f.say();return LINES[f.who][n++%LINES[f.who].length]}}},
+    // شب زن و دختر و بزرگ‌زاده به خانه می‌روند؛ نانوا و نگهبان می‌مانند
+    night(on){for(const f of folk)if(f.who==='woman'||f.who==='girl'||f.who==='noble')f.g.visible=!on;walker.visible=!on},
     update(dt,t,walkerStops){mixers.forEach(m=>m.update(dt));
       // زن و دختر گاه‌به‌گاه با هم حرف می‌زنند
       if((chat-=dt)<0){chat=7+Math.random()*8;const who=Math.random()<.65?'woman':'girl';folk.find(f=>f.who===who)?.say(5)}folk.forEach(f=>pose(f,dt));

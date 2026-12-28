@@ -106,16 +106,19 @@ export function makeBazaar(stageGroup,W){
 
   const pose=(p,dt)=>{if(!p.acts)return;p.left=Math.max(0,p.left-dt);const want=p.left>0&&p.acts.talk?'talk':p.base;if(want!==p.cur){p.acts[want].reset().play();p.acts[p.cur].crossFadeTo(p.acts[want],.4,false);p.cur=want}p.mixer.update(dt)};
 
+  // شب: دکان‌ها تعطیل؛ فقط نانوا بیدار است تا خمیرِ صبح را ور بیاورد
+  let closed=false;
   return{shops,
-    near(x,z){if(!stageGroup.visible)return null;const s=shops.find(s=>Math.hypot(s.x-x,s.z-z)<3.6);return s&&{who:'shop',line:()=>{s.o.say(6);return s.lines[s.n++%s.lines.length]}}},
+    night(on){if(on===closed)return;closed=on;shops.forEach((s,i)=>{s.o.g.visible=!on||i===0;if(s.c)s.c.g.visible=!on})},
+    near(x,z){if(!stageGroup.visible)return null;const s=shops.find(s=>s.o.g.visible&&Math.hypot(s.x-x,s.z-z)<3.6);return s&&{who:'shop',line:()=>{s.o.say(6);return s.lines[s.n++%s.lines.length]}}},
     // ear: جایی که شاه ایستاده (یا دوربین در نمای بالا)
     update(dt,eye){const d=stageGroup.visible?Math.hypot(eye.x-25,eye.z-71):1e9;root.visible=d<95;
-      humVol+=((document.hidden?0:Math.max(0,1-d/48)*.22)-humVol)*Math.min(1,dt*3);if(hum)hum.gain.value=humVol;
-      vol=smith?Math.max(0,1-(stageGroup.visible?Math.hypot(eye.x-smith.x,eye.z-smith.z):1e9)/34)*.35:0;
+      humVol+=((document.hidden?0:Math.max(0,1-d/48)*(closed?.05:.22))-humVol)*Math.min(1,dt*3);if(hum)hum.gain.value=humVol;
+      vol=smith&&!closed?Math.max(0,1-(stageGroup.visible?Math.hypot(eye.x-smith.x,eye.z-smith.z):1e9)/34)*.35:0;
       if(!root.visible)return;
       // چانه‌زنی: فروشنده و مشتری نوبتی حرف می‌زنند
-      for(const s of shops)if(s.c&&(s.t-=dt)<0){const who=s.turn++%2?s.o:s.c;who.say(3.2);s.t=s.turn%6?3.4:9}
+      for(const s of shops)if(s.c&&!closed&&(s.t-=dt)<0){const who=s.turn++%2?s.o:s.c;who.say(3.2);s.t=s.turn%6?3.4:9}
       for(const p of people)pose(p,dt);
-      if(smith)hammer(dt);
+      if(smith&&smith.p.g.visible)hammer(dt);
       sparks.visible=sparkLife>0;if(sparkLife>0){sparkLife-=dt;for(let i=0;i<N;i++){sv[i].y-=7*dt;sp[i*3]+=sv[i].x*dt;sp[i*3+1]+=sv[i].y*dt;sp[i*3+2]+=sv[i].z*dt}sparkG.attributes.position.needsUpdate=true}}}
 }

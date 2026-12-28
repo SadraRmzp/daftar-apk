@@ -26,6 +26,7 @@ button{font:700 13px Vazirmatn,Tahoma;border-radius:12px;padding:8px 6px;cursor:
 #tools{position:fixed;top:calc(118px + env(safe-area-inset-top,0px));right:10px;display:flex;flex-direction:column;gap:8px}#tools button{flex:none;padding:8px 12px;background:#1c1533dd}
 .mode{display:none}body.film .bottom,body.film #tools,body.walk .bottom,body.walk #tools,body.walk .top{display:none}
 body.film #filmui{display:block}body.walk #walkui{display:block}
+#lifeui{position:fixed;top:58px;left:10px;display:flex;flex-direction:column;gap:7px}#lifeui button{flex:none;min-width:104px;padding:7px 10px;font-size:13px;background:#1c1533cc;border:1px solid #f1ce7b66}body.indoor #lifeui{display:none}
 #filmui{position:fixed;bottom:16px;left:12px;right:12px;max-width:500px;margin:auto;text-align:center}#cap{font:400 22px/1.7 Lalezar,Vazirmatn;color:#ffe2a3;text-shadow:0 2px 10px #000;margin-bottom:10px}
 #pad{position:fixed;left:22px;bottom:30px;width:120px;height:120px;border-radius:50%;background:#1c153388;border:2px solid #e9b949aa;touch-action:none}
 #nub{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:linear-gradient(#ffd778,#e2a53f)}
@@ -69,7 +70,7 @@ button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 <div class="top"><h1>سرزمین من</h1><div id="sub"></div><div id="tags"></div></div>
 <div id="tools"><button id="filmBtn">🎬 فیلم</button><button id="walkBtn">🚶 قدم زدن</button><button id="hallBtn" style="display:none">🏛️ تالار شاه</button></div>
 <div id="filmui" class="mode"><div id="cap"></div><button id="filmEnd">پایان فیلم</button></div>
-<div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button></div>
+<div id="walkui" class="mode"><button id="leave">بیرون آمدن</button><div id="bubble"></div><div id="pad"><div id="nub"></div></div><button id="hi"></button><div id="lifeui"><button id="timeBtn"></button><button id="seasonBtn"></button><button id="partyBtn">🎉 جشن</button></div></div>
 <div class="bottom">
   <div id="talk" role="status" aria-live="polite"><div id="who"><span>دبیر</span><small id="more"></small></div><div id="line"></div><div id="acts"></div></div>
   <div class="panel"><div class="row"><b id="next"></b><span id="count"></span></div><div class="bar"><i id="fill"></i></div></div>
@@ -86,6 +87,7 @@ import {makeAnimals} from './animals.js';
 import {makeBazaar} from './bazaar.js';
 import {makeInteriors} from './interiors.js';
 import {speak,hush} from './voice.js';
+import {makeLife,darkness} from './life.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -223,6 +225,7 @@ const nature=makeNature({renderer,scene,ground,sunDir:V(-60,60,20).normalize()})
 // کوچهٔ نانوا، داخلِ خودِ شهر: از راهِ شاهی به سمتِ غرب
 const alleyW=buildAlley(renderer,true);alleyW.scene.position.set(-11,0,70);alleyW.scene.rotation.y=Math.PI/2;scene.add(alleyW.scene);
 const animals=makeAnimals({scene,unit:HUMAN,free:(x,z)=>!alleyW.blocked(x,z)&&![...world.walls,...world.townWalls,...world.stallWalls].some(b=>x>b[0]-.5&&x<b[1]+.5&&z>b[2]-.5&&z<b[3]+.5)});
+const life_=makeLife({scene,walls:world.walls});
 const interiors=makeInteriors({renderer,scene,M:world.M,HILL:world.HILL,say:t=>say(t),info:()=>info||{}});
 /* نقشهٔ کوچک و نامِ جاها هنگام گشتن */
 const mapC=document.createElement('canvas'),placeB=document.createElement('div');mapC.width=mapC.height=260;
@@ -422,12 +425,12 @@ const booms=[];
 function firework(){const n=220,p=points(n,1.3,new THREE.Color().setHSL(Math.random(),.9,.62)),v=[],a=p.geometry.attributes.position,x=rnd(-28,28),y=rnd(20,36),z=rnd(-25,30);for(let i=0;i<n;i++){a.setXYZ(i,x,y,z);v.push(V(0,0,0).randomDirection().multiplyScalar(rnd(8,16)))}booms.push({p,v,t:0})}
 
 /* شب و روز */
-let nightT=0,stormK=0;
+let nightT=0,stormK=0,sunX=-60,hour=12,season='summer',lastNight=null;
 const C=h=>new THREE.Color(h),mix=(a,b,t)=>C(a).lerp(C(b),t);
 function light_(t,k=0){const sand=c=>c.lerp(C(0x9a5a34),k*.6);
   const day=(a,b,c)=>t<.45?mix(a,b,t/.45):mix(b,c,(t-.45)/.55);
   skyU.top.value=sand(day(0x2f6fd0,0x233a7a,0x04051a));skyU.mid.value=sand(day(0x7fb6ee,0x8a5f9e,0x141a45));skyU.low.value=sand(day(0xe8e6da,0xffc27a,0x3a2f5e));skyU.sunC.value=day(0xfff0cc,0xffb45a,0x9fb8ff);skyU.night.value=(.2+.8*t)*(1-k);
-  scene.fog.color=sand(day(0xb9cde0,0xc98a86,0x241f48));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=day(0xfff0da,0xffd2a0,0x8ea6ff);sun.intensity=(3.2-2.3*t)*(1-k*.35);sunBase.set(-60,38+t*30,-25+t*60);nature.water.sunDir.value.copy(sunBase).normalize();nature.recapture();sun.position.copy(sunBase);for(const m of Object.values(alleyW.mats))if(m.lightMap)m.lightMapIntensity=Math.PI*(1.1-.8*t);hemi.color=mix(0xbfd0ff,0x4a5aa8,t);hemi.intensity=1.25-.65*t;
+  scene.fog.color=sand(day(0xb9cde0,0xc98a86,0x241f48));scene.fog.near=240-k*140;scene.fog.far=540-k*180;sun.color=day(0xfff0da,0xffd2a0,0x8ea6ff);sun.intensity=(3.2-2.3*t)*(1-k*.35);sunBase.set(sunX,38+t*30,-25+t*60);nature.water.sunDir.value.copy(sunBase).normalize();nature.recapture();sun.position.copy(sunBase);for(const m of Object.values(alleyW.mats))if(m.lightMap)m.lightMapIntensity=Math.PI*(1.1-.8*t);hemi.color=mix(0xbfd0ff,0x4a5aa8,t);hemi.intensity=1.25-.65*t;
   bloom.strength=.26+.55*t;scene.traverse(o=>{if(o.userData.lamp)o.material.emissiveIntensity=t*1.6})}
 
 /* ساختن صحنه از روی داده */
@@ -438,14 +441,27 @@ function scaffold(n,have){const [x,z]=stages[n].at,top=n>=8&&n<=9?Y:0,g=grp(x,to
   for(let i=0;i<have;i++)sbox(1.7,1.1,1.7,-1.9+(i%3)*1.9,.55+Math.floor(i/3)*1.15,0,g);const r=new THREE.Mesh(new THREE.TorusGeometry(4.6,.14,8,48),new THREE.MeshBasicMaterial({color:0xffd778}));r.rotation.x=Math.PI/2;r.position.y=.3;g.add(r);scaffoldG=g}
 let scaffoldG=null,raised=0;const meteors=[];
 const groundTint={spring:0x9aa862,summer:0xffffff,autumn:0xe0a878,winter:0xdfe6f2};
+function setSeason(d,s,wet){season=s;
+  for(let i=clouds.length;i--;)if(['snow','rain','leaves','petals'].includes(clouds[i].kind)){scene.remove(clouds[i].p);clouds[i].p.geometry.dispose();clouds.splice(i,1)}
+  if(d.built){ground.material.color.set(groundTint[s]);if(d.built<2&&s==='spring')ground.material.color.set(0xd6d0a8)}
+  if(s==='winter')weather('snow');else if(wet)weather('rain');else if(s==='autumn')weather('leaves');
+  if(s==='spring'||d.festival==='nowruz')weather('petals');
+  leaves.forEach((m,i)=>m.color.set(d.festival==='nowruz'||(s==='spring'&&i%2)?0xf29ab8:{spring:0x4f9a44,summer:0x3f7d3a,autumn:0xc9642a,winter:0xc7d3e0}[s]));
+  farmMat.color.set(d.famine?0x8a7648:s==='spring'?0x7fae45:s==='winter'?0xcfd6dc:0xe0b84e);nature.season(s)}
+
+/* ساعتِ شهر: در قدم زدن هر شبانه‌روز هشت دقیقه است */
+const SEASON_FA={spring:'🌸 بهار',summer:'☀️ تابستان',autumn:'🍂 پاییز',winter:'❄️ زمستان'};
+function clockStep(dt){if(!info)return;if(walk&&!walk.inside)hour=(hour+dt/20)%24;
+  const t=darkness(hour);if(Math.abs(t-nightT)>.025||(t!==nightT&&(t===0||t===1))){nightT=t;sunX=-70*Math.cos((Math.min(19,Math.max(5,hour))-5)/14*Math.PI);light_(nightT,stormK)}
+  const night=nightT>.7;if(night!==lastNight){alleyW.night(night);bazaarLife?.night(night);for(const h of people)h.g.visible=!night;lastNight=night}
+  const label=(nightT>.7?'🌙 ':nightT>.2?'🌅 ':'☀️ ')+fa(Math.floor(hour))+':'+fa(Math.floor(hour%1*6))+'۰';if($('#timeBtn').textContent!==label)$('#timeBtn').textContent=label}
+$('#timeBtn').onclick=()=>{hour=[7,12,18.3,22].find(h=>h>hour+.2)??7};
+$('#seasonBtn').onclick=()=>{const k=Object.keys(SEASON_FA);setSeason(info,k[(k.indexOf(season)+1)%4]);$('#seasonBtn').textContent=SEASON_FA[season]};
+function festive(on){life_.celebrate(on);$('#partyBtn').textContent=on?'🎉 پایان جشن':'🎉 جشن';if(on&&nightT>.6)fw=6}
+$('#partyBtn').onclick=()=>{festive(!life_.party);say(life_.party?'جشن در میدانِ جلوی دروازه برپا شد!':'جشن تمام شد؛ خرجِ امشب یادت نرود بنویسی.',5000)};
 function events(d){
   const wet=d.random==='rain';
-  if(d.built){ground.material.color.set(groundTint[d.season]);if(d.built<2&&d.season==='spring')ground.material.color.set(0xd6d0a8)}
-  weather('motes');
-  if(d.season==='winter')weather('snow');else if(wet)weather('rain');else if(d.season==='autumn')weather('leaves');
-  if(d.season==='spring'||d.festival==='nowruz')weather('petals');
-  leaves.forEach((m,i)=>m.color.set(d.festival==='nowruz'||(d.season==='spring'&&i%2)?0xf29ab8:{spring:0x4f9a44,summer:0x3f7d3a,autumn:0xc9642a,winter:0xc7d3e0}[d.season]));
-  farmMat.color.set(d.famine?0x8a7648:d.season==='spring'?0x7fae45:d.season==='winter'?0xcfd6dc:0xe0b84e);if(d.famine)crops.forEach(c=>{c.scale.y=.45;c.rotation.z=rnd(-.8,.8)});
+  weather('motes');setSeason(d,d.season,wet);if(d.famine)crops.forEach(c=>{c.scale.y=.45;c.rotation.z=rnd(-.8,.8)});
   for(let i=0;i<d.guards;i++){const s=i%2?1:-1;soldier(s*(2.2+Math.floor(i/2)*1.5),49,0x9c2f3d)}
   d.finished.forEach((n,i)=>goldIdol(-24-i*4.5,46,scene));
   for(let p=0;p<d.treasure;p++){const x=18+(p%4)*2.4,z=44+Math.floor(p/4)*2.6;for(let k=0;k<14;k++){const h=Math.floor(k/6);cyl(.42,.42,.16,gold,x+rnd(-.7,.7)*(1-h*.3),.1+h*.3+rnd(0,.12),z+rnd(-.7,.7)*(1-h*.3),scene,14)}}
@@ -484,12 +500,12 @@ function nextLine(){if(!info)return;lineAt++;talk();scribe.hop=0}
 $('#talk').onclick=nextLine;
 function apply(d){info=d;lineAt=0;
   if(started){if(d.built>raised){scaffoldG?.removeFromParent();for(let i=raised;i<d.built;i++)drop(stages[i].g);raised=d.built;if(d.next)scaffold(d.built,d.have)}if(d.won){addPrize(d.won,true);fw=8}syncChest();hud(d);talk();return}
-  started=true;nightT=d.night?1:d.dusk?.45:0;
+  started=true;{const n=new Date();hour=d.preview?(d.night?22:d.dusk?18.3:12):n.getHours()+n.getMinutes()/60}nightT=darkness(hour);sunX=-70*Math.cos((Math.min(19,Math.max(5,hour))-5)/14*Math.PI);$('#seasonBtn').textContent=SEASON_FA[d.season];
   const fresh=Math.min(d.seen,d.built);
   for(let i=0;i<d.built;i++)if(i<fresh)stages[i].g.visible=true;else drop(stages[i].g);
   if(d.next)scaffold(d.built,d.have);raised=d.built;
   events(d);if(d.creditors)for(const f of flags.slice(0,6))f.position.y-=1.8;
-  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;parent.postMessage({type:'shown'},'*')}
+  (d.prizes||[]).forEach(k=>addPrize(k));syncChest();light_(nightT,stormK);hud(d);talk();frame();camera.position.copy(near.p);controls.target.copy(near.t);intro=0;if(d.festival||d.birthday)festive(true);parent.postMessage({type:'shown'},'*')}
 addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='city')apply(e.data)});
 
 /* دوربین: اول پیش دبیر، بعد کل سرزمین. سرزمین که بزرگ شود، دوربین عقب‌تر می‌رود */
@@ -515,6 +531,7 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   if(intro>=0)life+=dt;
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
+  clockStep(dt);life_.update(dt,walk&&!walk.inside?walk:camera.position,nightT,info?.built||0,!!walk&&!walk.inside);
   for(const a of actors)if(inScene(a.g))a.mixer.update(dt);
   alleyW.update(dt,t,walk);animals.update(dt,camera.position);if(walk?.inside?.update)walk.inside.update(dt);else interiors.update(dt,walk&&!walk.inside?walk:camera.position);bazaarLife?.update(dt,walk&&!walk.inside?walk:camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*.45:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
@@ -657,10 +674,10 @@ const QUEEN=['ملکه: سرورم، خزانه‌ای که حساب دارد، 
 const COURT={guard:['سرباز: درود بر شاه! تالار در امان است.','سرباز: کسی بی‌اجازه از این در نمی‌گذرد؛ قسط‌ها هم.'],noble:['بزرگ‌زاده: سرورم، از ساتراپ‌ها پیشکش رسیده.','بزرگ‌زاده: خرجِ کم‌تر، شکوهِ بیش‌تر.'],mede:['فرستادهٔ ماد: اسب‌های نیسایی آماده‌اند، سرورم.'],lady:['بانو: تالار امروز چه روشن است.'],girl:['کودک: من هم می‌خواهم روی تخت بنشینم!']};
 function say(t,ms=6500){speak(t);const b=$('#bubble');b.textContent=t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',ms)}
 const hallRoom={get scene(){return hall},floor:hallFloor,can:hallCan,cam:(x,z)=>Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<.9),action:()=>hallAction()};
-function enterRoom(name,from){hush();const w=walk,r=interiors.open(name);Object.assign(w,{back:from,inside:r,x:0,z:name==='house'?4.2:5.6,y:0,yaw:0,pitch:.04});renderPass.scene=r.scene;hero.d=null;$('#bubble').style.display='none'}
-function leaveRoom(){hush();const w=walk,b=w.back;Object.assign(w,b);hero.d=null;renderPass.scene=b.inside?b.inside.scene:scene;$('#bubble').style.display='none'}
-function enterHall(){const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:hallRoom,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
-function leaveHall(){const w=walk;standUp();w.inside=false;renderPass.scene=scene;Object.assign(w,{x:-4,z:-7,y:Y,yaw:Math.PI,pitch:.02})}
+function enterRoom(name,from){hush();document.body.classList.add('indoor');const w=walk,r=interiors.open(name);Object.assign(w,{back:from,inside:r,x:0,z:name==='house'?4.2:5.6,y:0,yaw:0,pitch:.04});renderPass.scene=r.scene;hero.d=null;$('#bubble').style.display='none'}
+function leaveRoom(){hush();document.body.classList.remove('indoor');const w=walk,b=w.back;Object.assign(w,b);hero.d=null;renderPass.scene=b.inside?b.inside.scene:scene;$('#bubble').style.display='none'}
+function enterHall(){document.body.classList.add('indoor');const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:hallRoom,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
+function leaveHall(){document.body.classList.remove('indoor');const w=walk;standUp();w.inside=false;renderPass.scene=scene;Object.assign(w,{x:-4,z:-7,y:Y,yaw:Math.PI,pitch:.02})}
 function sitThrone(){walk.sitting=true;throneKing=grp(0,1.8,-25,hall);sitOn(throneKing,'king',1.27);const b=$('#bubble');b.textContent='دبیر: '+info.lines[0].t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',8000);walk.yaw=0}
 function standUp(){if(!walk?.sitting)return;walk.sitting=false;hall.remove(throneKing);const i=actors.findIndex(a=>a.g===throneKing);if(i>=0)actors.splice(i,1);throneKing=null;Object.assign(walk,{x:0,z:-21.8,y:1.8,yaw:Math.PI,pitch:0})}
 /* دکمهٔ کنشِ داخل تالار؛ برچسب و کار */
@@ -694,7 +711,7 @@ function rideStep(dt){const w=walk,h=w.h,m=Math.min(1,Math.hypot(w.mx,w.my));
   const d=camera.aspect<.8?13:11,want=V(w.x+Math.sin(w.yaw)*d,w.y+5.4+w.pitch*7,w.z+Math.cos(w.yaw)*d);
   w.cam?w.cam.lerp(want,Math.min(1,dt*8)):w.cam=want;camera.position.copy(w.cam);camera.lookAt(w.x,w.y+2.9,w.z)}
 /* ---------- کوچهٔ نمونه ---------- */
-function endWalk(){if(!walk)return;hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;walk.inside=false;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
+function endWalk(){if(!walk)return;document.body.classList.remove('indoor');hero?.g.removeFromParent();sunBack();mapC.style.display=placeB.style.display='none';standUp();renderPass.scene=scene;walk.inside=false;royals.forEach(g=>g.visible=true);dismount();walk=null;controls.enabled=true;document.body.classList.remove('walk');$('#bubble').style.display=$('#hi').style.display='none';camera.fov=38;camera.near=1;camera.updateProjectionMatrix();camera.position.copy(over.p);controls.target.copy(over.t)}
 /* سوم‌شخص: خودِ شاه دیده می‌شود و دوربین از پشتِ سر دنبالش می‌رود */
 let hero=null;
 function makeHero(){const g=new THREE.Group();g.userData.dynamic=1;g.rotation.y=Math.PI;hero={g,acts:null,mixer:null,cur:'idle',d:null};

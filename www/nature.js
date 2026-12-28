@@ -140,7 +140,8 @@ export function makeNature({renderer,scene,ground,sunDir}){
   scatter(stone,stoneMat,peb,false);scatter(stone,stoneMat,boul,true);
 
   let shots=0,next=1.5;
-  return{root,water:wu,
+  const tints={spring:[0xf4ffe6,0xeaffd8],summer:[0xffffff,0xffffff],autumn:[0xffd9a0,0xe8b070],winter:[0xe6f0ff,0xf4f7ff]};
+  return{root,water:wu,season(s){const[l,t]=tints[s]||tints.summer;leafMat.color.set(l);tuftMat.color.set(t);tuftMat.emissive.set(s==='winter'?0x6a7280:s==='autumn'?0x241800:0x1c2c08)},
     update(dt,t,fog,night){time.value=t;wu.night.value=night;wu.fogColor.value.copy(fog.color);wu.fogNear.value=fog.near;wu.fogFar.value=fog.far;
       for(const m of mist){m.t=(m.t+dt*.16)%1;m.s.position.set(RIVER.x+m.x*(1+m.t*.5),m.t*7,RIVER.z0+1+m.t*5);m.s.scale.setScalar(3+m.t*8);m.s.material.opacity=Math.sin(m.t*Math.PI)*(.34-.2*night)}
       // بازتابِ آب: چند بار پس از بار شدنِ صحنه عکس گرفته می‌شود
