@@ -85,6 +85,7 @@ import {makeNature} from './nature.js';
 import {makeAnimals} from './animals.js';
 import {makeBazaar} from './bazaar.js';
 import {makeInteriors} from './interiors.js';
+import {speak,hush} from './voice.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -654,10 +655,10 @@ function sitOn(g,name,top){model(name).then(src=>{const m=cloneSkinned(src.scene
   g.updateWorldMatrix(true,true);const y=g.worldToLocal(m.getObjectByName('Bip01_Pelvis').getWorldPosition(V())).y;m.position.set(0,top+.16-y,-.05);actors.push({g,mixer})}).catch(e=>console.warn(name,e))}
 const QUEEN=['ملکه: سرورم، خزانه‌ای که حساب دارد، خوابِ آرام دارد.','ملکه: امشب جشن است یا باز هم صرفه‌جویی؟ هر دو را بلدم.','ملکه: شاهِ خوب اول قرضش را می‌دهد، بعد کاخ می‌سازد.','ملکه: دبیر می‌گوید حساب‌ها مرتب است. من هم دیدم؛ تقریباً.'];
 const COURT={guard:['سرباز: درود بر شاه! تالار در امان است.','سرباز: کسی بی‌اجازه از این در نمی‌گذرد؛ قسط‌ها هم.'],noble:['بزرگ‌زاده: سرورم، از ساتراپ‌ها پیشکش رسیده.','بزرگ‌زاده: خرجِ کم‌تر، شکوهِ بیش‌تر.'],mede:['فرستادهٔ ماد: اسب‌های نیسایی آماده‌اند، سرورم.'],lady:['بانو: تالار امروز چه روشن است.'],girl:['کودک: من هم می‌خواهم روی تخت بنشینم!']};
-function say(t,ms=6500){const b=$('#bubble');b.textContent=t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',ms)}
+function say(t,ms=6500){speak(t);const b=$('#bubble');b.textContent=t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',ms)}
 const hallRoom={get scene(){return hall},floor:hallFloor,can:hallCan,cam:(x,z)=>Math.abs(x)<HALL.x&&z>HALL.z0&&z<HALL.z1&&!HALL.cols.some(([a,b])=>Math.hypot(x-a,z-b)<.9),action:()=>hallAction()};
-function enterRoom(name,from){const w=walk,r=interiors.open(name);Object.assign(w,{back:from,inside:r,x:0,z:name==='house'?4.2:5.6,y:0,yaw:0,pitch:.04});renderPass.scene=r.scene;hero.d=null;$('#bubble').style.display='none'}
-function leaveRoom(){const w=walk,b=w.back;Object.assign(w,b);hero.d=null;renderPass.scene=b.inside?b.inside.scene:scene;$('#bubble').style.display='none'}
+function enterRoom(name,from){hush();const w=walk,r=interiors.open(name);Object.assign(w,{back:from,inside:r,x:0,z:name==='house'?4.2:5.6,y:0,yaw:0,pitch:.04});renderPass.scene=r.scene;hero.d=null;$('#bubble').style.display='none'}
+function leaveRoom(){hush();const w=walk,b=w.back;Object.assign(w,b);hero.d=null;renderPass.scene=b.inside?b.inside.scene:scene;$('#bubble').style.display='none'}
 function enterHall(){const w=walk;if(!w||w.h)dismount();if(!hall)buildHall();Object.assign(walk,{inside:hallRoom,x:0,z:19,y:0,yaw:0,pitch:.06});renderPass.scene=hall;$('#bubble').style.display='none'}
 function leaveHall(){const w=walk;standUp();w.inside=false;renderPass.scene=scene;Object.assign(w,{x:-4,z:-7,y:Y,yaw:Math.PI,pitch:.02})}
 function sitThrone(){walk.sitting=true;throneKing=grp(0,1.8,-25,hall);sitOn(throneKing,'king',1.27);const b=$('#bubble');b.textContent='دبیر: '+info.lines[0].t;b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',8000);walk.yaw=0}
@@ -668,7 +669,7 @@ function hallAction(){const w=walk;if(w.sitting)return['برخیز',standUp];con
   if(close(HALL.door.x,HALL.door.z,4.5))return['بیرون رفتن',leaveHall];
   if(close(-15.6,-2,2.6))return['ورود به خزانه',()=>enterRoom('treasury',{inside:hallRoom,x:-14.4,z:-2,y:0,yaw:-Math.PI/2,pitch:.04})];
   const p=HALL.folk.find(f=>close(f.g.position.x,f.g.position.z,3.4));if(!p)return null;
-  return[p.who==='dabir'?'حرف با دبیر':p.who==='queen'?'حرف با ملکه':'حرف بزن',()=>{const L=p.who==='dabir'?info.lines.map(l=>'دبیر: '+l.t):p.who==='queen'?QUEEN:COURT[p.who],b=$('#bubble');b.textContent=L[chatAt++%L.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)}]}
+  return[p.who==='dabir'?'حرف با دبیر':p.who==='queen'?'حرف با ملکه':'حرف بزن',()=>{const L=p.who==='dabir'?info.lines.map(l=>'دبیر: '+l.t):p.who==='queen'?QUEEN:COURT[p.who],b=$('#bubble');say(L[chatAt++%L.length],6000)}]}
 
 /* قدم زدن */
 const CHAT=['نانوا: سرورم، نان تازه! مجانی است... برای شما که نه.','پیرزن: جوانِ ما قدیم قهوه نمی‌خرید، دم می‌کرد.','کودک: عمو شاه! دیو را دیدی؟ من زبانم را برایش درآوردم.','سرباز: دیوار را می‌پایم. قسط‌ها را تو بپا.','تاجر: جنسِ تخفیف‌دار دارم... نه؟ آفرین. امتحانت کردم.','کشاورز: گندم صبر می‌خواهد، پس‌انداز هم.','شاعر: «کیفِ پُر، خوابِ خوش». قافیه‌اش را بعداً پیدا می‌کنم.','بنّا: هر سنگی که گذاشتم، یک روزِ خوبِ تو بود.'];
@@ -722,7 +723,7 @@ function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?walk.inside.scene
   hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.label?w.who.label:w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
 const near2=(w,x,z,d)=>Math.hypot(w.x-x,w.z-z)<d&&w.y<1;
-$('#hi').onclick=()=>{if(walk.who?.line){const t=walk.who.line();if(t)say(t);return}if(!walk.inside&&walk.who?.enter)return enterRoom('house',{inside:false,x:-8.4,z:88,y:0,yaw:-Math.PI/2,pitch:.02});if(walk.inside)return walk.act?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};
+$('#hi').onclick=()=>{if(walk.who?.line){const t=walk.who.line();if(t)say(t);return}if(!walk.inside&&walk.who?.enter)return enterRoom('house',{inside:false,x:-8.4,z:88,y:0,yaw:-Math.PI/2,pitch:.02});if(walk.inside)return walk.act?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines;say(walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length],6000)};
 $('#walkBtn').onclick=startWalk;$('#hallBtn').onclick=()=>{startWalk();if(walk)enterHall()};$('#leave').onclick=endWalk;
 {const pad=$('#pad'),nub=$('#nub');let id=null,look=null;
   const move=e=>{const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}if(walk){walk.mx=x;walk.my=y}nub.style.transform=`translate(${x*36}px,${y*36}px)`};
