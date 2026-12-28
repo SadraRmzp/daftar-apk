@@ -30,7 +30,7 @@ body.film #filmui{display:block}body.walk #walkui{display:block}
 #pad{position:fixed;left:22px;bottom:30px;width:120px;height:120px;border-radius:50%;background:#1c153388;border:2px solid #e9b949aa;touch-action:none}
 #nub{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:linear-gradient(#ffd778,#e2a53f)}
 #leave{position:fixed;top:14px;left:10px;flex:none;padding:8px 14px}#hi{position:fixed;right:16px;bottom:48px;padding:14px 18px;background:linear-gradient(#ffd778,#e2a53f);color:#2a1a10;display:none}
-#bubble{position:fixed;top:64px;left:12px;right:12px;max-width:480px;margin:auto;background:#1c1533ee;border:2px solid #e9b949;border-radius:16px;padding:10px 14px;font-size:14px;display:none}
+#bubble{position:fixed;top:172px;left:12px;right:12px;max-width:480px;margin:auto;background:#1c1533ee;border:2px solid #e9b949;border-radius:16px;padding:10px 14px;font-size:14px;display:none}
 
 /* رابط شهر: شیشهٔ تیره، سلسله‌مراتب بهتر و بازخورد لمسی */
 .top{padding:calc(14px + env(safe-area-inset-top,0px)) 72px 34px;background:linear-gradient(180deg,#100d25e8 0%,#17132b99 58%,transparent)}
@@ -83,6 +83,7 @@ import {buildAlley} from './alley.js';
 import {makeWorld} from './world.js';
 import {makeNature} from './nature.js';
 import {makeAnimals} from './animals.js';
+import {makeBazaar} from './bazaar.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -317,7 +318,8 @@ stage([-32,6],g=>{water(7,16,-32,6,g);water(7,16,32,6,g);for(let z=-20;z<=14;z+=
   for(const [x,z] of [[-24,18],[24,14],[-40,14],[41,13]]){const t=grp(x,0,z,g);cyl(.3,.45,2.4,wood,0,1.2,0,t,6);const m=M(0x3f7d3a,{flatShading:true});leaves.push(m);const crown=mk(new THREE.IcosahedronGeometry(2,1),m,0,3.4,0,t);foliage.push({mesh:crown,phase:rnd(0,7),amp:.04})}
   for(let i=0;i<220;i++){const s=i%2?1:-1;ball(.13,M([0xe8566d,0xffc94a,0xf2f0ff,0xa95bd1][i%4]),s*rnd(28,39),.12,rnd(-2,16)>14?rnd(15,17):rnd(-24,-19),g,6)}});
 /* ۶ بازار */
-stage([25,71],g=>{world.bazaar(g);const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<8;i++)person(13+(i%4)*8.4,i<4?63.5:78.5,c[i%4],2.5,1.5,0,g);for(let i=0;i<4;i++)person(18+i*6,71,c[(i+2)%4],4,4,0,g)});
+let bazaarLife=null;
+stage([25,71],g=>{world.bazaar(g);bazaarLife=makeBazaar(g,world);const c=[0xc2453f,0x2f7f9e,0xe3a53a,0x6d4a9c];for(let i=0;i<4;i++)person(18+i*6,71,c[(i+2)%4],4,4,0,g)});
 /* ۷ دیوار و دروازه */
 const WZ=40;
 let wallBand;const bandMat=()=>wallBand||(wallBand=M(0xffffff,{map:tileTex(24,1),roughness:.45}));
@@ -511,7 +513,7 @@ const renderFrame=()=>{if(document.hidden){clock.getDelta();return}const raw=clo
   if(!film&&!walk&&intro>=0&&intro<1&&!userMoved&&life>2.6){intro=Math.min(1,intro+dt/2.6);const k=intro*intro*(3-2*intro);camera.position.lerpVectors(near.p,over.p,k);controls.target.lerpVectors(near.t,over.t,k)}
   controls.autoRotate=!film&&!walk&&intro>=1&&!userMoved&&!(info&&(info.army||info.creditors));
   for(const a of actors)if(inScene(a.g))a.mixer.update(dt);
-  alleyW.update(dt,t,walk);animals.update(dt,camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
+  alleyW.update(dt,t,walk);animals.update(dt,camera.position);bazaarLife?.update(dt,walk&&!walk.inside?walk:camera.position);nature.update(dt,t,scene.fog,skyU.night.value);
   scribe.g.position.y=scribe.hop<1?Math.sin((scribe.hop+=dt*2.4)*Math.PI)*.45:0;scribe.head.rotation.z=Math.sin(t*1.7)*.07;scribe.arm.rotation.x=Math.sin(t*2.3)*.12;
   if(dabirCat){const a=t*.9;dabirCat.position.set(9+Math.cos(a)*7,Math.abs(Math.sin(t*9))*.4,50+Math.sin(a)*5);dabirCat.rotation.y=-a}
   if(boss&&boss.g.visible){boss.head.rotation.y=Math.sin(t*1.3)*.3;boss.body.scale.y=1.15+Math.sin(t*2.2)*.05;boss.sack.rotation.z=Math.sin(t*3)*.15;
@@ -706,7 +708,7 @@ function walkStep(dt){if(!hero)makeHero();const sc=walk.inside?hall:scene;if(her
   chase(dt);
     if(w.inside){const act=hallAction();hi.style.display=act?'block':'none';if(act)hi.textContent=act[0];w.who=null;return}
   if(info.built>=10&&Math.hypot(w.x+4,w.z+8.5)<4.5&&Math.abs(w.y-Y)<1){w.who='door';hi.style.display='block';hi.textContent='ورود به کاخ';return}
-  w.who=alleyW.nearW(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
+  w.who=alleyW.nearW(w.x,w.z)||bazaarLife?.near(w.x,w.z)||(nearMe(scribe.g)?'dabir':rideable.find(h=>inScene(h.g)&&nearMe(h.g,5))||people.find(h=>{let o=h.g;while(o&&o.visible)o=o.parent;return!o&&nearMe(h.g)})||null);
   hi.style.display=w.who?'block':'none';if(w.who)hi.textContent=w.who==='dabir'?'حرف با دبیر':w.who.play?'سوار شو':'حرف بزن'}
 let chatAt=0;
 $('#hi').onclick=()=>{if(walk.who?.line){const b=$('#bubble');b.textContent=walk.who.line();b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000);return}if(walk.inside)return hallAction()?.[1]();if(walk.who==='door')return enterHall();if(walk.h)return dismount();if(walk.who?.play)return mount(walk.who);const L=info.lines,b=$('#bubble');b.textContent=walk.who==='dabir'?'دبیر: '+L[chatAt++%L.length].t:CHAT[chatAt++%CHAT.length];b.style.display='block';clearTimeout(b.h);b.h=setTimeout(()=>b.style.display='none',6000)};

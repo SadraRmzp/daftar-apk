@@ -44,10 +44,10 @@ export function makeWorld({renderer,scene}){
     jar(w/2-.6,d/2+.55,g,.9);return g}
   function stall(x,z,ry,p,cloth,goods){const g=grp(x,z,p,ry);box(3.6,.14,1.7,M.wood,0,1.15,0,g);for(const a of[-1.65,1.65]){for(const b of[-.7,.7])box(.14,1.1,.14,M.wood,a,.55,b,g);cyl(.07,.07,3.4,M.wood,a,1.7,-.95,g,7)}
     const c=box(4.2,.06,2.8,cloth,0,3.3,.15,g);c.rotation.x=.2;for(let i=-4;i<=4;i++)box(.34,.32,.04,cloth,i*.46,2.9,1.52,g);
-    for(let i=0;i<14;i++){const X=-1.5+(i%7)*.5,Z=-.35+Math.floor(i/7)*.65;
+    for(let i=0;goods&&i<14;i++){const X=-1.5+(i%7)*.5,Z=-.35+Math.floor(i/7)*.65;
       if(goods==='jar')jar(X,Z,g,.45).position.y=1.22;else if(goods==='bread')lathe([[0,0],[.22,.02],[.24,.08],[.14,.13],[0,.14]],M.bread,X,1.22+(i%3)*.05,Z,g);
       else if(goods==='cloth')box(.42,.2,.55,i%2?M.clothred:M.clothblue,X,1.33,Z,g);else{lathe([[0,0],[.2,0],[.26,.22],[.22,.24]],M.burlap,X,1.22,Z,g);const s=add(new THREE.SphereGeometry(.18,10,6),flat([0xc0392b,0xd98a1c,0x6b8e23,0x7a3b69][i%4]),X,1.45,Z,g);s.scale.y=.45}}
-    for(const s of[-2.3,2.3]){lathe([[0,0],[.42,0],[.5,.35],[.4,.7],[.18,.86],[.26,.98]],M.burlap,s,0,.1,g)}return g}
+    for(const s of goods?[-2.3,2.3]:[]){lathe([[0,0],[.42,0],[.5,.35],[.4,.7],[.18,.86],[.26,.98]],M.burlap,s,0,.1,g)}return g}
 
   /* ---------- شهر، دو طرفِ راهِ شاهی ---------- */
   const town=g=>{paving(-5,5,92,120,g);
@@ -56,7 +56,7 @@ export function makeWorld({renderer,scene}){
     H.forEach(([x,z,r,m],i)=>house(x,z,r,g,{m:m||M.plaster,h:4.2+(i%3)*.5,awn:i%3===0?(i%2?M.clothblue:M.clothred):null}));
     paving(-36,-5,90,97,g);for(const[x,z]of[[-8,80],[8,88],[-30,94],[30,93]])cypress(x,z,6,g)};
   const bazaar=g=>{paving(5,44,55,87,g);
-    const kinds=['bread','jar','cloth','fruit'];for(let i=0;i<4;i++){stall(13+i*8.4,60,0,g,i%2?M.clothblue:M.clothred,kinds[i]);stall(13+i*8.4,82,Math.PI,g,i%2?M.clothred:M.clothblue,kinds[(i+2)%4])}
+    for(let i=0;i<4;i++){stall(13+i*8.4,60,0,g,i%2?M.clothblue:M.clothred,null);stall(13+i*8.4,82,Math.PI,g,i%2?M.clothred:M.clothblue,null)}
     for(const x of[9,42])for(const z of[57,85]){box(.6,3.6,.6,M.ashlar,x,1.8,z,g);add(new THREE.SphereGeometry(.22,8,6),M.fire,x,3.8,z,g,false)}};
 
   /* ---------- بیرونِ شهر؛ همیشه هست ---------- */
