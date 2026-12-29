@@ -1,4 +1,5 @@
 // بازار: هشت دکان با صاحب و جنسِ خودش، مشتری‌هایی که چانه می‌زنند، و صدای چکشِ آهنگر
+import {model} from './assets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -65,7 +66,7 @@ export function makeBazaar(stageGroup,W){
   ];
 
   const root=new THREE.Group();root.userData.dynamic=1;stageGroup.add(root);
-  const loader=new GLTFLoader(),cache={},model=n=>cache[n]||(cache[n]=loader.loadAsync('models/'+n+'.glb'));
+  
   const people=[],shops=[];
   function person(name,x,z,ry,base){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;root.add(g);
     const p={g,acts:null,base,cur:base,left:0,say(s=4){p.left=s},ready:null};

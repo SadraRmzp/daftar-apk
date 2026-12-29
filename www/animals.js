@@ -1,4 +1,5 @@
 // حیوان‌های شهر: هر کدام در محدودهٔ خودش می‌ایستد، چرا می‌کند و قدم می‌زند
+import {model} from './assets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -19,7 +20,7 @@ export function makeAnimals({scene,unit,free}){
   const loader=new GLTFLoader(),list=[],root=new THREE.Group();scene.add(root);
   const spot=a=>{for(let i=0;i<12;i++){const x=a.cx+R(-a.rx,a.rx),z=a.cz+R(-a.rz,a.rz);if(a.swim||free(x,z))return[x,z]}return null};
   for(const[kind,n,cx,cz,rx,rz]of HERDS){
-    const src=loader.loadAsync('models/'+kind+'.glb');
+    const src=model(kind);
     for(let i=0;i<n;i++){
       const g=new THREE.Group(),swim=kind==='duck',a={g,kind,cx,cz,rx,rz,swim,acts:null,cur:'idle',to:null,wait:R(1,9),skip:0};
       const p=spot(a)||[cx,cz];g.position.set(p[0],swim?-.36:0,p[1]);g.rotation.y=R(0,6.28);root.add(g);list.push(a);

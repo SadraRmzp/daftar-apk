@@ -1,4 +1,5 @@
 // داخلِ ساختمان‌ها: خزانهٔ کاخ و خانهٔ بافنده (صحنهٔ جدا)، آتشکده و کاروانسرا (همان‌جا در جهانِ باز)
+import {model} from './assets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -6,7 +7,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 const SCALE=1.25,fa=n=>Math.round(n).toLocaleString('fa-IR');
 const std=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.85,...o});
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const loader=new GLTFLoader(),cache={},model=n=>cache[n]||(cache[n]=loader.loadAsync('models/'+n+'.glb'));
+
 
 /* ---------- ابزارِ ساخت ---------- */
 const add=(g,geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.rotation.set(rx,ry,rz);q.castShadow=q.receiveShadow=true;g.add(q);return q};

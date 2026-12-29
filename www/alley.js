@@ -1,4 +1,5 @@
 // کوچهٔ نمونه: هندسه و نورِ غیرمستقیم از پیش ساخته شده، آفتاب و آدم‌ها زنده‌اند
+import {model} from './assets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js';
@@ -43,7 +44,7 @@ export function buildAlley(renderer,world){
   function actor(name,x,y,ry,clip,who){const g=new THREE.Group();g.position.copy(P(x,y));g.rotation.y=ry;scene.add(g);
     // هر آدم یک حرکتِ پایه دارد و موقعِ حرف زدن نرم به حرکتِ گفتگو می‌رود
     const f={g,who,acts:null,base:clip,cur:clip,left:0};f.say=(sec=6)=>{f.left=sec};
-    gltf.loadAsync('models/'+name+'_hq.glb').then(src=>{const m=cloneSkinned(src.scene);m.scale.setScalar(S);
+    model(name+'_hq').then(src=>{const m=cloneSkinned(src.scene);m.scale.setScalar(S);
       m.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;const q=o.material;q.envMap=envMap;q.envMapIntensity=world?.25:.85;if(q.map)q.map.anisotropy=aniso});g.add(m);
       const mx=new THREE.AnimationMixer(m);f.acts={};for(const c of src.animations)f.acts[c.name]=mx.clipAction(c);if(!f.acts[f.base])f.base=f.cur='idle';const a=f.acts[f.cur];a.time=Math.random()*a.getClip().duration;a.play();mixers.push(mx)}).catch(e=>console.warn(name,e));
     if(who)folk.push(f);return g}

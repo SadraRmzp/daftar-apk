@@ -1,4 +1,5 @@
 // زندگیِ شهر: ساعتِ روز، مشعل‌ها، کارِ روزانهٔ مردم، نگهبانِ شب و جشن با رقص و ساز
+import {model} from './assets.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -31,7 +32,7 @@ export function makeLife({scene,walls}){
   for(const[x,z]of spots)walls.push([x-.15,x+.15,z-.15,z+.15]);
 
   /* ---------- آدم‌ها ---------- */
-  const loader=new GLTFLoader(),cache={},model=n=>cache[n]||(cache[n]=loader.loadAsync('models/'+n+'.glb'));
+  
   function person(name,parent,clip){const g=new THREE.Group();parent.add(g);const p={g,m:null,mixer:null,acts:{}};
     model(name).then(src=>{const m=clone(src.scene);m.scale.setScalar(SCALE);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});g.add(m);p.m=m;
       p.mixer=new THREE.AnimationMixer(m);for(const c of src.animations)p.acts[c.name]=p.mixer.clipAction(c);const a=p.acts[clip]||p.acts.idle;a.time=Math.random()*a.getClip().duration;a.play()}).catch(e=>console.warn(name,e));
